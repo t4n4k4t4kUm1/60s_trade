@@ -1,0 +1,4250 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>60s TRADE</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+<style>
+  :root {
+    --bg: #06080d;
+    --text: #f1f5f9;
+    --muted: rgba(148, 163, 184, 0.72);
+    --bull: #10b981;
+    --bear: #f43f5e;
+    --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    touch-action: manipulation;
+  }
+
+  input, textarea {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ===== 全画面固定キャンバス（高さ崩壊を物理的に防止） ===== */
+  #chartCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 0;
+  }
+
+  /* 微細なビネット */
+  .vignette-base {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    background: radial-gradient(circle at 50% 48%, transparent 55%, rgba(0, 0, 0, 0.58) 100%);
+  }
+
+  /* ロスカット接近時の赤ビネット */
+  .danger-vignette {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+    opacity: 0;
+    box-shadow: inset 0 0 120px rgba(244, 63, 94, 0.85);
+    transition: opacity 0.15s linear;
+  }
+
+  /* ロスカット発動時の赤フラッシュ */
+  .flash-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 30;
+    background: rgba(244, 63, 94, 0.48);
+    opacity: 0;
+  }
+  .flash-overlay.boom {
+    animation: red-flash 0.45s ease-out forwards;
+  }
+  @keyframes red-flash {
+    0% { opacity: 0.9; }
+    100% { opacity: 0; }
+  }
+
+  /* HUD内部の軽量シェイク（fixed包含ブロックを壊さない要素にのみ適用） */
+  .shake {
+    animation: screen-shake 0.3s cubic-bezier(.36,.07,.19,.97) both;
+  }
+  @keyframes screen-shake {
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    15%, 85% { transform: translate3d(-4px, 0, 0); }
+    30%, 70% { transform: translate3d(5px, 0, 0); }
+    45%, 60% { transform: translate3d(-5px, 0, 0); }
+  }
+
+  /* ===== HUDオーバーレイ（クリック透過） ===== */
+  .hud-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: max(18px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  }
+
+  /* 上部タイポグラフィのみのHUD */
+  .top-hud {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .equity-block {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .equity-main {
+    font-size: clamp(24px, 4.2vw, 38px);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.05;
+    text-shadow: 0 2px 18px rgba(0, 0, 0, 0.8);
+  }
+  .equity-pnl {
+    font-size: clamp(14px, 2.2vw, 19px);
+    font-weight: 700;
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity 0.15s ease, transform 0.15s ease;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+  }
+  .equity-pnl.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .top-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .timer-val {
+    font-size: clamp(26px, 4.4vw, 40px);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    color: rgba(241, 245, 249, 0.92);
+    text-shadow: 0 2px 18px rgba(0, 0, 0, 0.8);
+    min-width: 78px;
+    text-align: right;
+  }
+  .timer-val.urgent {
+    color: var(--bear);
+    text-shadow: 0 0 22px rgba(244, 63, 94, 0.85);
+    animation: timer-pulse 0.65s infinite ease-in-out;
+  }
+  @keyframes timer-pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.08); }
+  }
+
+  .mute-btn {
+    pointer-events: auto;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(15, 23, 42, 0.45);
+    color: rgba(241, 245, 249, 0.78);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition: background 0.15s, color 0.15s, transform 0.1s;
+  }
+  .mute-btn:hover {
+    background: rgba(30, 41, 59, 0.7);
+    color: #fff;
+  }
+  .mute-btn:active { transform: scale(0.92); }
+  .mute-btn svg { width: 17px; height: 17px; }
+
+  /* ===== ニュース速報（通常時は完全非表示） ===== */
+  .news-wrap {
+    position: fixed;
+    top: max(76px, 11vh);
+    left: 50%;
+    transform: translateX(-50%) translateY(-10px);
+    z-index: 15;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .news-wrap.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .news-pill {
+    max-width: calc(100vw - 32px);
+    padding: 8px 18px;
+    border-radius: 999px;
+    font-size: clamp(13px, 2.2vw, 16px);
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  }
+  .news-pill.warn {
+    background: rgba(245, 158, 11, 0.18);
+    border: 1px solid rgba(245, 158, 11, 0.75);
+    color: #fde68a;
+    animation: warn-pulse 0.45s infinite ease-in-out;
+  }
+  @keyframes warn-pulse {
+    0%, 100% { box-shadow: 0 0 12px rgba(245, 158, 11, 0.25); }
+    50% { box-shadow: 0 0 26px rgba(245, 158, 11, 0.65); }
+  }
+  .news-pill.bull {
+    background: rgba(16, 185, 129, 0.2);
+    border: 1px solid rgba(52, 211, 153, 0.85);
+    color: #ecfdf5;
+    box-shadow: 0 0 28px rgba(16, 185, 129, 0.35);
+  }
+  .news-pill.bear {
+    background: rgba(244, 63, 94, 0.22);
+    border: 1px solid rgba(251, 113, 133, 0.85);
+    color: #fff1f2;
+    box-shadow: 0 0 28px rgba(244, 63, 94, 0.38);
+  }
+
+  /* ===== 下部コントロール（フローティング） ===== */
+  .bottom-controls {
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    transition: opacity 0.2s ease, visibility 0.2s ease;
+  }
+  .bottom-controls.dimmed {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .bottom-controls.dimmed * {
+    pointer-events: none;
+  }
+
+  /* レバレッジピル */
+  .lev-pills {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.68);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(12px);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+  }
+  .lev-pills.hidden {
+    display: none;
+  }
+  .lev-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 800;
+    padding: 6px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    transition: all 0.12s ease;
+  }
+  .lev-key {
+    font-size: 9px;
+    font-weight: 700;
+    opacity: 0.55;
+  }
+  .lev-btn:hover { color: #fff; }
+  .lev-btn.active {
+    background: #f8fafc;
+    color: #06080d;
+    box-shadow: 0 2px 12px rgba(255, 255, 255, 0.28);
+  }
+  .lev-btn.active .lev-key {
+    opacity: 0.55;
+  }
+
+  /* エントリーボタン（買い / 売り） */
+  .entry-row {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .entry-row.hidden { display: none; }
+
+  .trade-btn {
+    pointer-events: auto;
+    border: none;
+    border-radius: 16px;
+    padding: 15px 16px;
+    cursor: pointer;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    backdrop-filter: blur(10px);
+    transition: transform 0.08s ease, filter 0.12s ease, box-shadow 0.15s ease;
+  }
+  .trade-btn:active {
+    transform: scale(0.96) translateY(2px);
+    filter: brightness(1.12);
+  }
+  .btn-buy {
+    background: linear-gradient(180deg, rgba(16, 185, 129, 0.92), rgba(5, 150, 105, 0.95));
+    box-shadow: 0 8px 28px rgba(16, 185, 129, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  }
+  .btn-sell {
+    background: linear-gradient(180deg, rgba(244, 63, 94, 0.92), rgba(225, 29, 72, 0.95));
+    box-shadow: 0 8px 28px rgba(244, 63, 94, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  }
+
+  .btn-label {
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+  }
+  .btn-hint {
+    font-size: 10px;
+    font-weight: 700;
+    opacity: 0.68;
+    letter-spacing: 0.06em;
+  }
+
+  /* 決済ボタン（単一巨大ボタン） */
+  .close-row {
+    width: 100%;
+  }
+  .close-row.hidden { display: none; }
+
+  .btn-close {
+    width: 100%;
+    padding: 16px 20px;
+    background: rgba(30, 41, 59, 0.85);
+    border: 1.5px solid rgba(148, 163, 184, 0.45);
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.5);
+  }
+  .btn-close.profit {
+    background: linear-gradient(180deg, rgba(16, 185, 129, 0.92), rgba(4, 120, 87, 0.96));
+    border-color: rgba(110, 231, 183, 0.75);
+    box-shadow: 0 8px 32px rgba(16, 185, 129, 0.42);
+  }
+  .btn-close.loss {
+    background: linear-gradient(180deg, rgba(225, 29, 72, 0.92), rgba(159, 18, 57, 0.96));
+    border-color: rgba(253, 164, 175, 0.7);
+    box-shadow: 0 8px 32px rgba(244, 63, 94, 0.4);
+  }
+  .close-main {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 12px;
+    font-size: clamp(19px, 3.6vw, 24px);
+    font-weight: 900;
+  }
+
+  /* ===== タイトル & リザルト オーバーレイ ===== */
+  .screen-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    display: flex;
+    justify-content: center;
+    overflow-y: auto;
+    padding: max(20px, env(safe-area-inset-top)) 24px max(20px, env(safe-area-inset-bottom));
+    background: rgba(6, 8, 13, 0.55);
+    backdrop-filter: blur(6px);
+    transition: opacity 0.25s ease, visibility 0.25s ease;
+  }
+  .screen-overlay.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .screen-overlay.hidden * {
+    pointer-events: none;
+  }
+
+  .center-stack {
+    width: 100%;
+    max-width: 380px;
+    margin: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 18px;
+  }
+
+  .title-logo {
+    font-size: clamp(42px, 9vw, 60px);
+    font-weight: 900;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    margin: 0;
+    background: linear-gradient(180deg, #ffffff 20%, #94a3b8 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 6px 24px rgba(0, 0, 0, 0.7));
+  }
+
+  .title-sub {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: rgba(226, 232, 240, 0.8);
+    letter-spacing: 0.08em;
+  }
+
+  .best-line {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+  .best-line strong {
+    color: #fde68a;
+    margin-left: 6px;
+  }
+
+  .cta-btn {
+    width: 100%;
+    max-width: 260px;
+    padding: 16px 28px;
+    border: none;
+    border-radius: 999px;
+    background: #f8fafc;
+    color: #06080d;
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    box-shadow: 0 0 32px rgba(248, 250, 252, 0.28), 0 10px 24px rgba(0, 0, 0, 0.5);
+    transition: transform 0.1s ease, box-shadow 0.15s ease;
+  }
+  .cta-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 0 42px rgba(248, 250, 252, 0.42), 0 12px 28px rgba(0, 0, 0, 0.55);
+  }
+  .cta-btn:active {
+    transform: scale(0.96);
+  }
+  .cta-btn:disabled,
+  .mp-join-btn:disabled {
+    opacity: 0.55;
+    cursor: wait;
+    pointer-events: none;
+  }
+
+  /* リザルト要素 */
+  .rank-badge {
+    font-size: 56px;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    text-shadow: 0 0 36px currentColor;
+  }
+  .record-pill {
+    display: inline-block;
+    padding: 3px 12px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.22);
+    border: 1px solid rgba(251, 191, 36, 0.8);
+    color: #fde68a;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.12em;
+  }
+  .record-pill.hidden { display: none; }
+
+  .res-equity {
+    font-size: clamp(34px, 7.5vw, 48px);
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+  .res-roi {
+    font-size: 20px;
+    font-weight: 800;
+    margin-top: 2px;
+  }
+
+  .sparkline-box {
+    width: 100%;
+    height: 76px;
+    position: relative;
+  }
+  #sparkCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .res-meta {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+
+  .bull-txt { color: var(--bull); }
+  .bear-txt { color: var(--bear); }
+
+  /* ===== マルチプレイ UI ===== */
+  .cta-group {
+    width: 100%;
+    max-width: 280px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .cta-btn-secondary {
+    width: 100%;
+    max-width: 260px;
+    padding: 13px 24px;
+    border: 1px solid rgba(148, 163, 184, 0.36);
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.72);
+    color: #e2e8f0;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+  }
+  .cta-btn-secondary:hover {
+    background: rgba(30, 41, 59, 0.88);
+    border-color: rgba(248, 250, 252, 0.55);
+    color: #fff;
+  }
+  .cta-btn-secondary:active { transform: scale(0.97); }
+  .cta-btn-secondary.hidden,
+  .cta-btn.hidden,
+  .text-link-btn.hidden { display: none; }
+
+  .text-link-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 6px 14px;
+    cursor: pointer;
+    transition: color 0.15s;
+  }
+  .text-link-btn:hover { color: #f8fafc; }
+
+  /* ロビーカード */
+  .mp-card {
+    width: 100%;
+    max-width: 390px;
+    margin: auto;
+    padding: 24px 22px;
+    border-radius: 22px;
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    text-align: left;
+  }
+  .mp-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-align: center;
+  }
+  .mp-view {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .mp-view.hidden { display: none; }
+
+  .mp-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .mp-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+  }
+  .mp-input {
+    width: 100%;
+    padding: 11px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(6, 8, 13, 0.72);
+    color: #f8fafc;
+    font-family: var(--font-sans);
+    font-size: 15px;
+    font-weight: 700;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .mp-input:focus { border-color: #38bdf8; }
+  .mp-input.code-input {
+    font-family: var(--font-mono);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    text-align: center;
+  }
+
+  .mp-join-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+  }
+  .mp-join-btn {
+    padding: 0 20px;
+    border-radius: 12px;
+    border: 1px solid rgba(56, 189, 248, 0.65);
+    background: rgba(56, 189, 248, 0.2);
+    color: #e0f2fe;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .mp-join-btn:hover { background: rgba(56, 189, 248, 0.34); }
+  .mp-join-btn:active { transform: scale(0.96); }
+
+  .mp-divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .mp-divider::before,
+  .mp-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: rgba(148, 163, 184, 0.2);
+  }
+
+  .mp-error {
+    font-size: 12px;
+    font-weight: 700;
+    color: #fda4af;
+    background: rgba(244, 63, 94, 0.16);
+    border: 1px solid rgba(244, 63, 94, 0.45);
+    border-radius: 10px;
+    padding: 8px 12px;
+    line-height: 1.45;
+  }
+  .mp-error.hidden { display: none; }
+
+  .mp-hint {
+    margin: 0;
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.5;
+    text-align: center;
+  }
+  .mp-hint.hidden { display: none; }
+
+  .mp-room-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: rgba(6, 8, 13, 0.68);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+  }
+  .mp-room-code {
+    font-size: 28px;
+    font-weight: 900;
+    letter-spacing: 0.18em;
+    color: #38bdf8;
+    line-height: 1;
+  }
+  .mp-copy-btn {
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.32);
+    background: rgba(30, 41, 59, 0.72);
+    color: #f1f5f9;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s;
+  }
+  .mp-copy-btn:hover { background: rgba(51, 65, 85, 0.9); }
+
+  .mp-player-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .mp-player-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 210px;
+    overflow-y: auto;
+  }
+  .mp-player-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: rgba(30, 41, 59, 0.55);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .mp-player-item.me {
+    border-color: rgba(56, 189, 248, 0.55);
+    background: rgba(56, 189, 248, 0.12);
+  }
+  .mp-badges {
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+  }
+  .mp-badge {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    letter-spacing: 0.04em;
+  }
+  .mp-badge.host {
+    background: rgba(245, 158, 11, 0.22);
+    color: #fde68a;
+    border: 1px solid rgba(251, 191, 36, 0.55);
+  }
+  .mp-badge.me {
+    background: rgba(56, 189, 248, 0.2);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.5);
+  }
+
+  /* プレイ中 LIVE ランキングHUD */
+  .live-board {
+    position: fixed;
+    top: max(92px, calc(env(safe-area-inset-top) + 74px));
+    left: max(16px, env(safe-area-inset-left));
+    z-index: 12;
+    pointer-events: none;
+    width: min(215px, 46vw);
+    padding: 8px 10px;
+    border-radius: 14px;
+    background: rgba(6, 8, 13, 0.56);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .live-board.hidden { display: none; }
+  .live-board-title {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+  }
+  .live-row {
+    display: grid;
+    grid-template-columns: 18px 1fr auto;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 5px;
+    border-radius: 7px;
+  }
+  .live-row.me {
+    background: rgba(56, 189, 248, 0.16);
+    color: #fff;
+  }
+  .live-row.bankrupt {
+    opacity: 0.52;
+  }
+  .live-rank {
+    color: var(--muted);
+    font-weight: 900;
+  }
+  .live-row:nth-child(2) .live-rank { color: #fde047; }
+  .live-name-wrap {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .live-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .live-pos {
+    font-size: 9px;
+    font-weight: 900;
+    padding: 1px 4px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+  .live-pos.buy { background: rgba(16, 185, 129, 0.25); color: #6ee7b7; }
+  .live-pos.sell { background: rgba(244, 63, 94, 0.25); color: #fda4af; }
+  .live-pos.dead { background: rgba(244, 63, 94, 0.3); color: #fda4af; }
+  .live-eq {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  /* マルチイベント通知（他プレイヤーのロスカット等） */
+  .mp-feed {
+    position: fixed;
+    top: max(76px, calc(env(safe-area-inset-top) + 60px));
+    right: max(16px, env(safe-area-inset-right));
+    z-index: 16;
+    pointer-events: none;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(244, 63, 94, 0.22);
+    border: 1px solid rgba(251, 113, 133, 0.65);
+    color: #ffe4e6;
+    font-size: 12px;
+    font-weight: 800;
+    backdrop-filter: blur(8px);
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .mp-feed.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* 破産後の観戦バー */
+  .spectator-bar {
+    position: fixed;
+    bottom: max(26px, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 14;
+    pointer-events: none;
+    padding: 10px 20px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid rgba(244, 63, 94, 0.55);
+    color: #fecdd3;
+    font-size: 13px;
+    font-weight: 800;
+    white-space: nowrap;
+    backdrop-filter: blur(10px);
+  }
+  .spectator-bar.hidden { display: none; }
+
+  /* 試合開始カウントダウン */
+  .countdown-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 26;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: rgba(6, 8, 13, 0.35);
+  }
+  .countdown-overlay.hidden { display: none; }
+  .countdown-label {
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    color: #cbd5e1;
+  }
+  .countdown-num {
+    font-size: clamp(72px, 16vw, 120px);
+    font-weight: 900;
+    line-height: 1;
+    color: #f8fafc;
+    text-shadow: 0 0 40px rgba(56, 189, 248, 0.75);
+  }
+
+  /* リザルト画面のマルチ最終ランキング */
+  .mp-result-board {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 220px;
+    overflow-y: auto;
+    padding: 2px 0;
+  }
+  .mp-result-board.hidden { display: none; }
+  .mp-result-row {
+    display: grid;
+    grid-template-columns: 28px 1fr auto;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.74);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    font-size: 13px;
+    font-weight: 700;
+    text-align: left;
+  }
+  .mp-result-row.me {
+    border-color: rgba(56, 189, 248, 0.7);
+    background: rgba(56, 189, 248, 0.16);
+  }
+  .mp-result-rank {
+    font-weight: 900;
+    font-size: 15px;
+    color: var(--muted);
+  }
+  .mp-result-row.r1 .mp-result-rank { color: #fde047; }
+  .mp-result-row.r2 .mp-result-rank { color: #e2e8f0; }
+  .mp-result-row.r3 .mp-result-rank { color: #fdba74; }
+  .mp-result-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mp-result-sub {
+    font-size: 10px;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .mp-result-score {
+    text-align: right;
+    white-space: nowrap;
+  }
+  .res-wait-note {
+    font-size: 12px;
+    font-weight: 700;
+    color: #93c5fd;
+  }
+  .res-wait-note.hidden { display: none; }
+
+  @media (max-width: 520px) {
+    .live-board {
+      width: min(176px, 48vw);
+      padding: 6px 8px;
+    }
+    .live-row { font-size: 10px; }
+  }
+
+  @media (max-height: 520px) {
+    .hud-layer {
+      padding: 10px 16px 12px;
+    }
+    .news-wrap {
+      top: 56px;
+    }
+    .live-board {
+      top: 56px;
+      padding: 5px 8px;
+    }
+    .bottom-controls {
+      gap: 6px;
+    }
+    .trade-btn {
+      padding: 10px 14px;
+    }
+    .center-stack {
+      gap: 10px;
+    }
+    .rank-badge {
+      font-size: 40px;
+    }
+    .sparkline-box {
+      height: 52px;
+    }
+    .cta-btn {
+      padding: 12px 24px;
+      font-size: 16px;
+    }
+    .mp-result-board {
+      max-height: 130px;
+    }
+  }
+</style>
+</head>
+<body>
+
+  <!-- 全画面ライブチャート -->
+  <canvas id="chartCanvas"></canvas>
+  <div class="vignette-base"></div>
+  <div class="danger-vignette" id="dangerVignette"></div>
+  <div class="flash-overlay" id="flashOverlay"></div>
+
+  <!-- ニュース速報（発生時のみ表示） -->
+  <div class="news-wrap" id="newsWrap">
+    <div class="news-pill" id="newsPill">⚡ 速報</div>
+  </div>
+
+  <!-- マルチプレイ LIVE ランキング & イベント通知 & 観戦バー -->
+  <div class="live-board hidden" id="liveBoard" aria-hidden="true"></div>
+  <div class="mp-feed" id="mpFeed" aria-hidden="true"></div>
+  <div class="spectator-bar hidden" id="spectatorBar" aria-hidden="true">破産 — 試合終了まで観戦中…</div>
+
+  <!-- カウントダウンオーバーレイ -->
+  <div class="countdown-overlay hidden" id="countdownOverlay" aria-hidden="true">
+    <div class="countdown-label mono" id="countdownLabel">MATCH STARTING</div>
+    <div class="countdown-num mono" id="countdownNum">3</div>
+  </div>
+
+  <!-- ミニマルHUD & 下部操作 -->
+  <div class="hud-layer">
+    <div class="top-hud" id="topHud">
+      <div class="equity-block">
+        <div class="equity-main mono" id="equityMain">¥1,000,000</div>
+        <div class="equity-pnl mono" id="equityPnl" aria-hidden="true">¥0 (0.0%)</div>
+      </div>
+
+      <div class="top-right">
+        <div class="timer-val mono" id="timerVal">60.0</div>
+        <button type="button" class="mute-btn" id="muteBtn" aria-label="ミュート" aria-pressed="false">
+          <svg id="iconSoundOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="iconSoundOff" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="bottom-controls dimmed" id="bottomControls" aria-hidden="true" inert>
+      <div class="lev-pills" id="levPills" role="group" aria-label="レバレッジ選択">
+        <button type="button" class="lev-btn" data-lev="1" aria-pressed="false">×1<span class="lev-key">1</span></button>
+        <button type="button" class="lev-btn active" data-lev="10" aria-pressed="true">×10<span class="lev-key">2</span></button>
+        <button type="button" class="lev-btn" data-lev="50" aria-pressed="false">×50<span class="lev-key">3</span></button>
+        <button type="button" class="lev-btn" data-lev="100" aria-pressed="false">×100<span class="lev-key">4</span></button>
+      </div>
+
+      <div class="entry-row" id="entryRow">
+        <button type="button" class="trade-btn btn-buy" id="buyBtn">
+          <span class="btn-label">買い</span>
+          <span class="btn-hint mono">W / ↑</span>
+        </button>
+        <button type="button" class="trade-btn btn-sell" id="sellBtn">
+          <span class="btn-label">売り</span>
+          <span class="btn-hint mono">S / ↓</span>
+        </button>
+      </div>
+
+      <div class="close-row hidden" id="closeRow">
+        <button type="button" class="trade-btn btn-close" id="closeBtn">
+          <div class="close-main">
+            <span>決済</span>
+            <span class="mono" id="closeBtnPnl">¥0</span>
+          </div>
+          <span class="btn-hint mono">SPACE</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- タイトルオーバーレイ -->
+  <div class="screen-overlay" id="titleOverlay" aria-hidden="false">
+    <div class="center-stack">
+      <h1 class="title-logo">60s TRADE</h1>
+      <p class="title-sub">1分間で、資産を増やせ。</p>
+      <div class="best-line mono" id="bestLine" style="display:none;">
+        BEST <strong id="bestVal">¥1,000,000</strong>
+      </div>
+      <div class="cta-group">
+        <button type="button" class="cta-btn" id="startBtn">ソロプレイ</button>
+        <button type="button" class="cta-btn-secondary" id="multiBtn">マルチプレイ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- マルチプレイ ロビーオーバーレイ -->
+  <div class="screen-overlay hidden" id="multiOverlay" aria-hidden="true" inert>
+    <div class="mp-card">
+      <h2 class="mp-title">ONLINE MULTIPLAY</h2>
+
+      <div class="mp-error hidden" id="mpError" role="alert"></div>
+
+      <!-- ルーム作成 / 参加画面 -->
+      <div class="mp-view" id="mpEntryView">
+        <div class="mp-field">
+          <label class="mp-label" for="mpNameInput">プレイヤー名</label>
+          <input class="mp-input" id="mpNameInput" type="text" maxlength="14" placeholder="Trader" autocomplete="off" />
+        </div>
+
+        <button type="button" class="cta-btn" id="createRoomBtn" style="max-width:none;">ルームを作成</button>
+
+        <div class="mp-divider">または</div>
+
+        <div class="mp-field">
+          <label class="mp-label" for="mpCodeInput">ルームコードで参加</label>
+          <div class="mp-join-row">
+            <input class="mp-input code-input" id="mpCodeInput" type="text" maxlength="6" placeholder="A7K9" autocomplete="off" />
+            <button type="button" class="mp-join-btn" id="joinRoomBtn">参加</button>
+          </div>
+        </div>
+
+        <p class="mp-hint" id="mpEntryHint">サーバー不要・最大8人で同じリアルタイム相場をトレードして資産を競います。</p>
+        <button type="button" class="text-link-btn" id="mpBackTitleBtn">← タイトルへ戻る</button>
+      </div>
+
+      <!-- 待機ルーム画面 -->
+      <div class="mp-view hidden" id="mpWaitingView">
+        <div class="mp-room-box">
+          <div>
+            <div class="mp-label">ROOM CODE</div>
+            <div class="mp-room-code mono" id="mpRoomCode">----</div>
+          </div>
+          <button type="button" class="mp-copy-btn" id="mpCopyLinkBtn">招待リンクをコピー</button>
+        </div>
+
+        <div class="mp-player-header">
+          <span>参加者</span>
+          <span class="mono" id="mpPlayerCount">0 / 8</span>
+        </div>
+        <ul class="mp-player-list" id="mpPlayerList"></ul>
+
+        <p class="mp-hint" id="mpWaitHint">ホストの開始を待っています…</p>
+
+        <button type="button" class="cta-btn hidden" id="mpStartMatchBtn" style="max-width:none;">対戦スタート</button>
+        <button type="button" class="text-link-btn" id="mpLeaveRoomBtn">ルームを退出</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- リザルトオーバーレイ -->
+  <div class="screen-overlay hidden" id="resultOverlay" aria-hidden="true" inert>
+    <div class="center-stack">
+      <span class="record-pill hidden" id="recordPill">NEW RECORD</span>
+      <div class="rank-badge mono" id="resRank">A</div>
+      <div>
+        <div class="res-equity mono" id="resEquity">¥1,000,000</div>
+        <div class="res-roi mono" id="resRoi">+0.0%</div>
+      </div>
+      <div class="sparkline-box">
+        <canvas id="sparkCanvas"></canvas>
+      </div>
+      <div class="res-meta mono" id="resMeta">取引 0回 / 最大利確 ¥0</div>
+      <div class="mp-result-board hidden" id="mpResultBoard"></div>
+      <div class="res-wait-note hidden" id="resWaitNote">ホストが次の試合を開始するのを待っています…</div>
+      <div class="cta-group">
+        <button type="button" class="cta-btn" id="retryBtn">もう一度</button>
+        <button type="button" class="cta-btn-secondary hidden" id="resLobbyBtn">ロビーへ戻る</button>
+        <button type="button" class="text-link-btn" id="resTitleBtn">タイトルへ</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================
+  // 定数
+  // =========================================================
+  const INITIAL_CAPITAL = 1_000_000;
+  const GAME_DURATION = 60.0;
+  const LIQ_LOSS_RATIO = 0.85;
+  const BANKRUPT_LIMIT = 1_000;
+  const MAX_POINTS = 260;
+  const FIXED_DT = 1 / 60;
+  const ENTRY_CLOSE_GUARD_MS = 280;
+  const RESULT_RETRY_GUARD_MS = 550;
+  const PRICE_TAG_W = 58;
+  const BEST_KEY = 'trade_60s_best_v3';
+  const NAME_KEY = 'trade_60s_name_v1';
+  const PEER_PREFIX = 't60s-v1-';
+  const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const MAX_PLAYERS_PER_ROOM = 8;
+  const BROADCAST_EVERY_TICKS = 2;
+  const COUNTDOWN_SEC = 3.0;
+  const ALLOWED_LEVERAGES = new Set([1, 10, 50, 100]);
+  const PEER_CONFIG = {
+    debug: 0,
+    config: {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun2.l.google.com:19302' },
+      ],
+    },
+  };
+
+  const NEWS_EVENTS = [
+    { text: '緊急利下げ発表', dir: 1, power: 1.05 },
+    { text: '主要銀行が破綻懸念', dir: -1, power: 1.1 },
+    { text: 'サプライズ好決算', dir: 1, power: 1.0 },
+    { text: '大規模サイバー攻撃', dir: -1, power: 1.05 },
+    { text: '大型買収が合意', dir: 1, power: 0.95 },
+    { text: 'インフレ率急上昇', dir: -1, power: 1.0 },
+  ];
+
+  // =========================================================
+  // Web Audio API シンセサイザー（柔らかな電子音）
+  // =========================================================
+  const SFX = {
+    ctx: null,
+    muted: false,
+    init() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    },
+    play(freq, type, dur, vol = 0.1, endFreq = null, delay = 0) {
+      if (this.muted || !this.ctx) return;
+      const t = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t);
+      if (endFreq !== null) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(25, endFreq), t + dur);
+      }
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(2400, t);
+
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(vol, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    },
+    entry() {
+      this.play(520, 'triangle', 0.06, 0.12, 760);
+    },
+    profit(ratio) {
+      this.play(659.25, 'sine', 0.18, 0.12, null, 0);
+      this.play(880, 'sine', 0.24, 0.11, null, 0.05);
+      if (ratio >= 0.15) {
+        this.play(1174.66, 'triangle', 0.3, 0.1, null, 0.1);
+      }
+      if (ratio >= 0.4) {
+        this.play(1318.51, 'sine', 0.38, 0.11, null, 0.15);
+      }
+    },
+    loss() {
+      this.play(210, 'triangle', 0.16, 0.11, 130, 0);
+      this.play(140, 'sine', 0.22, 0.1, 95, 0.05);
+    },
+    even() {
+      this.play(440, 'sine', 0.09, 0.08, 420, 0);
+    },
+    stopLoss() {
+      this.play(130, 'sawtooth', 0.45, 0.16, 38, 0);
+      this.play(85, 'sine', 0.5, 0.2, 32, 0.02);
+    },
+    bankrupt() {
+      this.play(185, 'triangle', 0.34, 0.12, 82, 0);
+      this.play(115, 'sine', 0.46, 0.14, 52, 0.1);
+    },
+    newsWarn() {
+      this.play(740, 'sine', 0.14, 0.09, 780, 0);
+      this.play(740, 'sine', 0.14, 0.07, 780, 0.22);
+    },
+    newsHit(dir) {
+      if (dir > 0) {
+        this.play(523, 'triangle', 0.16, 0.1, 1046, 0);
+      } else {
+        this.play(440, 'triangle', 0.2, 0.1, 220, 0);
+      }
+    },
+    tick() {
+      this.play(880, 'sine', 0.05, 0.06, 660, 0);
+    },
+    finish() {
+      this.play(523.25, 'sine', 0.4, 0.11, null, 0);
+      this.play(659.25, 'sine', 0.45, 0.1, null, 0.08);
+      this.play(783.99, 'sine', 0.55, 0.1, null, 0.16);
+    }
+  };
+
+  // =========================================================
+  // DOM要素
+  // =========================================================
+  const el = {
+    canvas: document.getElementById('chartCanvas'),
+    dangerVignette: document.getElementById('dangerVignette'),
+    flashOverlay: document.getElementById('flashOverlay'),
+    newsWrap: document.getElementById('newsWrap'),
+    newsPill: document.getElementById('newsPill'),
+    liveBoard: document.getElementById('liveBoard'),
+    mpFeed: document.getElementById('mpFeed'),
+    spectatorBar: document.getElementById('spectatorBar'),
+    countdownOverlay: document.getElementById('countdownOverlay'),
+    countdownNum: document.getElementById('countdownNum'),
+    topHud: document.getElementById('topHud'),
+    equityMain: document.getElementById('equityMain'),
+    equityPnl: document.getElementById('equityPnl'),
+    timerVal: document.getElementById('timerVal'),
+    muteBtn: document.getElementById('muteBtn'),
+    iconSoundOn: document.getElementById('iconSoundOn'),
+    iconSoundOff: document.getElementById('iconSoundOff'),
+    bottomControls: document.getElementById('bottomControls'),
+    levPills: document.getElementById('levPills'),
+    entryRow: document.getElementById('entryRow'),
+    closeRow: document.getElementById('closeRow'),
+    buyBtn: document.getElementById('buyBtn'),
+    sellBtn: document.getElementById('sellBtn'),
+    closeBtn: document.getElementById('closeBtn'),
+    closeBtnPnl: document.getElementById('closeBtnPnl'),
+    titleOverlay: document.getElementById('titleOverlay'),
+    bestLine: document.getElementById('bestLine'),
+    bestVal: document.getElementById('bestVal'),
+    startBtn: document.getElementById('startBtn'),
+    multiBtn: document.getElementById('multiBtn'),
+    multiOverlay: document.getElementById('multiOverlay'),
+    mpError: document.getElementById('mpError'),
+    mpEntryView: document.getElementById('mpEntryView'),
+    mpWaitingView: document.getElementById('mpWaitingView'),
+    mpNameInput: document.getElementById('mpNameInput'),
+    mpCodeInput: document.getElementById('mpCodeInput'),
+    mpEntryHint: document.getElementById('mpEntryHint'),
+    createRoomBtn: document.getElementById('createRoomBtn'),
+    joinRoomBtn: document.getElementById('joinRoomBtn'),
+    mpBackTitleBtn: document.getElementById('mpBackTitleBtn'),
+    mpRoomCode: document.getElementById('mpRoomCode'),
+    mpCopyLinkBtn: document.getElementById('mpCopyLinkBtn'),
+    mpPlayerCount: document.getElementById('mpPlayerCount'),
+    mpPlayerList: document.getElementById('mpPlayerList'),
+    mpWaitHint: document.getElementById('mpWaitHint'),
+    mpStartMatchBtn: document.getElementById('mpStartMatchBtn'),
+    mpLeaveRoomBtn: document.getElementById('mpLeaveRoomBtn'),
+    resultOverlay: document.getElementById('resultOverlay'),
+    recordPill: document.getElementById('recordPill'),
+    resRank: document.getElementById('resRank'),
+    resEquity: document.getElementById('resEquity'),
+    resRoi: document.getElementById('resRoi'),
+    sparkCanvas: document.getElementById('sparkCanvas'),
+    resMeta: document.getElementById('resMeta'),
+    mpResultBoard: document.getElementById('mpResultBoard'),
+    resWaitNote: document.getElementById('resWaitNote'),
+    retryBtn: document.getElementById('retryBtn'),
+    resLobbyBtn: document.getElementById('resLobbyBtn'),
+    resTitleBtn: document.getElementById('resTitleBtn'),
+  };
+
+  const ctx = el.canvas.getContext('2d');
+
+  // =========================================================
+  // 状態
+  // =========================================================
+  const state = {
+    gameType: 'solo', // 'solo' | 'multi'
+    mode: 'title',    // 'title' | 'lobby' | 'countdown' | 'playing' | 'result'
+    timeLeft: GAME_DURATION,
+    lastTickSec: 11,
+    balance: INITIAL_CAPITAL,
+    leverage: 10,
+    position: null, // { side: 1|-1, entry, qty, margin, lev, liqPrice, entryTick }
+    mpBankrupt: false,
+    mpCountdownLastSec: 4,
+
+    trades: 0,
+    maxWin: 0,
+    equityHistory: [],
+    equitySampleTimer: 0,
+
+    // 価格・波形
+    price: 100.0,
+    tickCounter: 0,
+    points: [], // { tick, price }
+    sampleAccum: 0,
+    viewMin: 98.5,
+    viewMax: 101.5,
+
+    // 相場フェーズ
+    phase: 'up', // 'up' | 'down' | 'range' | 'squeeze'
+    phaseTimer: 4.0,
+    subTimer: 1.5,
+    pullback: false,
+    rangeCenter: 100.0,
+
+    // ニュース
+    newsSchedule: [],
+    activeNews: null, // { stage: 'warn'|'impact', timer, news }
+    newsDrift: 0,
+    newsShockTimer: 0,
+
+    // エフェクト（キャンバス内描画）
+    popups: [],    // { x, y, text, color, life, maxLife }
+    particles: [], // { x, y, vx, vy, color, life, maxLife, size }
+    shakeTimer: 0,
+
+    // 誤操作ガード時刻（performance.now基準）
+    entryGuardUntil: 0,
+    resultReadyAt: 0,
+  };
+
+  // HUD差分更新キャッシュ
+  const hudCache = {
+    equityText: '',
+    timerText: '',
+    timerUrgent: null,
+    pnlShow: null,
+    pnlText: '',
+    pnlClass: '',
+    closePnlText: '',
+    closeBtnClass: '',
+    dangerOpacity: '',
+  };
+
+  function resetHudCache() {
+    hudCache.equityText = '';
+    hudCache.timerText = '';
+    hudCache.timerUrgent = null;
+    hudCache.pnlShow = null;
+    hudCache.pnlText = '';
+    hudCache.pnlClass = '';
+    hudCache.closePnlText = '';
+    hudCache.closeBtnClass = '';
+    hudCache.dangerOpacity = '';
+  }
+
+  // =========================================================
+  // ユーティリティ
+  // =========================================================
+  const fmtYen = (v, sign = false) => {
+    const r = Math.round(v);
+    const s = Math.abs(r).toLocaleString('ja-JP');
+    if (r < 0) return `-¥${s}`;
+    if (sign && r > 0) return `+¥${s}`;
+    return `¥${s}`;
+  };
+
+  const randN = () => {
+    let u = 0, v = 0;
+    while (u === 0) u = Math.random();
+    while (v === 0) v = Math.random();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  };
+
+  function shuffle(arr) {
+    const out = [...arr];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  }
+
+  function drawRoundedRect(c, x, y, w, h, r) {
+    if (typeof c.roundRect === 'function') {
+      c.roundRect(x, y, w, h, r);
+      return;
+    }
+    const rad = Math.min(r, w / 2, h / 2);
+    c.moveTo(x + rad, y);
+    c.arcTo(x + w, y, x + w, y + h, rad);
+    c.arcTo(x + w, y + h, x, y + h, rad);
+    c.arcTo(x, y + h, x, y, rad);
+    c.arcTo(x, y, x + w, y, rad);
+    c.closePath();
+  }
+
+  function setOverlayVisible(node, visible) {
+    node.classList.toggle('hidden', !visible);
+    node.setAttribute('aria-hidden', String(!visible));
+    node.inert = !visible;
+  }
+
+  function setControlsActive(active) {
+    el.bottomControls.classList.toggle('dimmed', !active);
+    el.bottomControls.setAttribute('aria-hidden', String(!active));
+    el.bottomControls.inert = !active;
+  }
+
+  function blurActiveElement() {
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
+  }
+
+  function loadBest() {
+    try {
+      const v = Number(localStorage.getItem(BEST_KEY));
+      return Number.isFinite(v) && v > 0 ? v : null;
+    } catch { return null; }
+  }
+
+  function saveBest(score) {
+    try { localStorage.setItem(BEST_KEY, String(Math.round(score))); } catch {}
+  }
+
+  function updateTitleBest() {
+    const b = loadBest();
+    if (b !== null) {
+      el.bestVal.textContent = fmtYen(b);
+      el.bestLine.style.display = 'block';
+    } else {
+      el.bestLine.style.display = 'none';
+    }
+  }
+
+  function loadSavedName() {
+    try {
+      const n = localStorage.getItem(NAME_KEY);
+      if (n && n.trim()) return n.trim().slice(0, 14);
+    } catch {}
+    return `Trader-${Math.floor(100 + Math.random() * 900)}`;
+  }
+
+  function savePlayerName(name) {
+    try { localStorage.setItem(NAME_KEY, name.trim().slice(0, 14)); } catch {}
+  }
+
+  // =========================================================
+  // キャンバスリサイズ（CSS実寸基準で歪みを防止）
+  // =========================================================
+  let viewW = 1, viewH = 1, dpr = 1;
+
+  function getHeadX() {
+    return Math.max(40, Math.min(viewW * 0.72, viewW - PRICE_TAG_W - 26));
+  }
+
+  function ensureCanvasSize() {
+    const w = Math.max(1, el.canvas.clientWidth || window.innerWidth);
+    const h = Math.max(1, el.canvas.clientHeight || window.innerHeight);
+    const r = Math.min(window.devicePixelRatio || 1, 2);
+    if (w !== viewW || h !== viewH || r !== dpr || el.canvas.width !== Math.floor(w * r) || el.canvas.height !== Math.floor(h * r)) {
+      viewW = w;
+      viewH = h;
+      dpr = r;
+      el.canvas.width = Math.floor(w * r);
+      el.canvas.height = Math.floor(h * r);
+      ctx.setTransform(r, 0, 0, r, 0, 0);
+    }
+  }
+  window.addEventListener('resize', () => {
+    ensureCanvasSize();
+    if (state.mode === 'result') {
+      drawSparkline(state.equityHistory);
+    }
+  });
+
+  // =========================================================
+  // 相場シミュレーション
+  // =========================================================
+  function pickPhase() {
+    const r = Math.random();
+    if (r < 0.35) {
+      state.phase = 'up';
+      state.phaseTimer = 4.5 + Math.random() * 4.5;
+    } else if (r < 0.7) {
+      state.phase = 'down';
+      state.phaseTimer = 4.5 + Math.random() * 4.5;
+    } else if (r < 0.88) {
+      state.phase = 'range';
+      state.rangeCenter = state.price;
+      state.phaseTimer = 4.0 + Math.random() * 3.5;
+    } else {
+      state.phase = 'squeeze';
+      state.rangeCenter = state.price;
+      state.phaseTimer = 2.5 + Math.random() * 1.5;
+    }
+    state.pullback = false;
+    state.subTimer = 1.5 + Math.random() * 1.4;
+  }
+
+  function initWave() {
+    state.price = 100.0;
+    state.tickCounter = 0;
+    state.points = [];
+    state.sampleAccum = 0;
+
+    let p = 100.0;
+    let drift = 0.0004;
+    for (let i = 0; i < MAX_POINTS; i++) {
+      if (i % 45 === 0) drift = (Math.random() - 0.5) * 0.0012;
+      p = Math.max(40, p * (1 + drift + randN() * 0.0014));
+      state.points.push({ tick: state.tickCounter++, price: p });
+    }
+    state.price = p;
+    pickPhase();
+
+    let mn = Infinity, mx = -Infinity;
+    for (const pt of state.points) {
+      if (pt.price < mn) mn = pt.price;
+      if (pt.price > mx) mx = pt.price;
+    }
+    const pad = Math.max(0.4, (mx - mn) * 0.25);
+    state.viewMin = mn - pad;
+    state.viewMax = mx + pad;
+  }
+
+  function scheduleNews() {
+    const count = Math.random() < 0.5 ? 3 : 4;
+    const pool = shuffle(NEWS_EVENTS);
+    state.newsSchedule = [];
+    const span = 44 / count;
+    for (let i = 0; i < count; i++) {
+      const at = 8 + i * span + Math.random() * (span * 0.5);
+      state.newsSchedule.push({ at, triggered: false, news: pool[i % pool.length] });
+    }
+    state.activeNews = null;
+    state.newsDrift = 0;
+    state.newsShockTimer = 0;
+    el.newsWrap.classList.remove('show');
+  }
+
+  function stepMarketTick(stepDt) {
+    state.phaseTimer -= stepDt;
+    state.subTimer -= stepDt;
+
+    if (state.phaseTimer <= 0) {
+      const prev = state.phase;
+      pickPhase();
+      if (prev === 'squeeze') {
+        state.phase = Math.random() < 0.5 ? 'up' : 'down';
+        state.phaseTimer = 4.8 + Math.random() * 2.5;
+      }
+    }
+
+    if (state.subTimer <= 0) {
+      if (state.phase === 'up' || state.phase === 'down') {
+        state.pullback = !state.pullback;
+        state.subTimer = state.pullback ? (0.85 + Math.random() * 0.75) : (1.8 + Math.random() * 1.6);
+      } else {
+        state.subTimer = 1.8;
+      }
+    }
+
+    let drift = 0;
+    let vol = 0.0022;
+
+    if (state.phase === 'up') {
+      drift = state.pullback ? -0.0018 : 0.0038;
+      vol = 0.0022;
+    } else if (state.phase === 'down') {
+      drift = state.pullback ? 0.0018 : -0.0038;
+      vol = 0.0022;
+    } else if (state.phase === 'range') {
+      drift = (state.rangeCenter - state.price) * 0.0065;
+      vol = 0.0023;
+    } else {
+      drift = (state.rangeCenter - state.price) * 0.01;
+      vol = 0.0008;
+    }
+
+    if (state.newsShockTimer > 0) {
+      state.newsShockTimer = Math.max(0, state.newsShockTimer - stepDt);
+      const decay = state.newsShockTimer / 3.2;
+      drift += state.newsDrift * (0.35 + decay * 0.95);
+      vol += 0.0028;
+    }
+
+    // 極端価格防止
+    drift += (100 - state.price) * 0.0001;
+
+    const ret = drift * stepDt * 2.3 + randN() * vol * Math.sqrt(stepDt * 4.2);
+    state.price = Math.max(20, state.price * (1 + ret));
+    state.points.push({ tick: state.tickCounter++, price: state.price });
+    if (state.points.length > MAX_POINTS) state.points.shift();
+  }
+
+  function stepMarket(dt) {
+    // 固定タイムステップ（60Hz）で更新し、リフレッシュレート差によるズレ・階段状を防止
+    state.sampleAccum += dt;
+    while (state.sampleAccum >= FIXED_DT) {
+      state.sampleAccum -= FIXED_DT;
+      stepMarketTick(FIXED_DT);
+    }
+  }
+
+  function stepNews(elapsed, dt) {
+    for (const item of state.newsSchedule) {
+      if (!item.triggered && elapsed >= item.at) {
+        item.triggered = true;
+        state.activeNews = { stage: 'warn', timer: 1.2, news: item.news };
+        el.newsPill.className = 'news-pill warn';
+        el.newsPill.textContent = '⚡ 速報';
+        el.newsWrap.classList.add('show');
+        SFX.newsWarn();
+      }
+    }
+
+    if (state.activeNews) {
+      state.activeNews.timer -= dt;
+      if (state.activeNews.stage === 'warn' && state.activeNews.timer <= 0) {
+        const n = state.activeNews.news;
+        state.activeNews.stage = 'impact';
+        state.activeNews.timer = 3.5;
+        state.newsShockTimer = 3.2;
+        state.newsDrift = n.dir * 0.0125 * n.power;
+        state.phase = n.dir > 0 ? 'up' : 'down';
+        state.phaseTimer = 5.0;
+        state.pullback = false;
+        state.subTimer = 3.2;
+
+        el.newsPill.className = `news-pill ${n.dir > 0 ? 'bull' : 'bear'}`;
+        el.newsPill.textContent = n.text;
+        SFX.newsHit(n.dir);
+        triggerShake();
+      } else if (state.activeNews.stage === 'impact' && state.activeNews.timer <= 0) {
+        state.activeNews = null;
+        el.newsWrap.classList.remove('show');
+      }
+    }
+  }
+
+  // =========================================================
+  // トレード計算・操作
+  // =========================================================
+  function getPnl() {
+    if (!state.position) return 0;
+    const p = state.position;
+    return (state.price - p.entry) * p.side * p.qty;
+  }
+
+  function getLossRatio() {
+    if (!state.position) return 0;
+    const pnl = getPnl();
+    if (pnl >= 0) return 0;
+    return Math.min(1, -pnl / (state.position.margin * LIQ_LOSS_RATIO));
+  }
+
+  function syncLevButtons(lev) {
+    el.levPills.querySelectorAll('.lev-btn').forEach(b => {
+      const isActive = Number(b.dataset.lev) === lev;
+      b.classList.toggle('active', isActive);
+      b.setAttribute('aria-pressed', String(isActive));
+    });
+  }
+
+  function setLeverage(lev) {
+    if (state.mode !== 'playing' || state.position || state.mpBankrupt) return;
+    SFX.init();
+    state.leverage = lev;
+    syncLevButtons(lev);
+    if (state.gameType === 'multi') {
+      mpSend({ type: 'set_lev', lev });
+    }
+  }
+
+  function openPosition(side) {
+    if (state.mode !== 'playing' || state.position || state.mpBankrupt || state.balance < BANKRUPT_LIMIT) return;
+    SFX.init();
+    if (state.gameType === 'multi') {
+      mpSend({ type: 'open_pos', side });
+      return;
+    }
+    const margin = state.balance;
+    const lev = state.leverage;
+    const qty = (margin * lev) / state.price;
+    const liqPrice = Math.max(0.01, state.price * (1 - side * (LIQ_LOSS_RATIO / lev)));
+
+    state.position = {
+      side,
+      entry: state.price,
+      qty,
+      margin,
+      lev,
+      liqPrice,
+      entryTick: state.tickCounter - 1
+    };
+    state.entryGuardUntil = performance.now() + ENTRY_CLOSE_GUARD_MS;
+
+    SFX.entry();
+    syncControls();
+    updateHUD();
+  }
+
+  function closePosition(isAuto = false, isStopLoss = false) {
+    if (!state.position) return;
+    if (!isAuto && !isStopLoss && performance.now() < state.entryGuardUntil) return;
+    if (state.gameType === 'multi') {
+      if (!isAuto && !isStopLoss) mpSend({ type: 'close_pos' });
+      return;
+    }
+
+    const margin = state.position.margin;
+    const rawPnl = getPnl();
+    const headX = getHeadX();
+    const headY = priceToY(state.price);
+
+    if (isStopLoss) {
+      const lossAmt = Math.round(margin * LIQ_LOSS_RATIO);
+      const roundedPnl = -lossAmt;
+      state.balance = Math.max(0, Math.round(margin - lossAmt));
+      SFX.stopLoss();
+      triggerShake();
+      el.flashOverlay.classList.remove('boom');
+      void el.flashOverlay.offsetWidth;
+      el.flashOverlay.classList.add('boom');
+      spawnPopup(headX, headY, `ロスカット ${fmtYen(roundedPnl)}`, '#fb7185');
+    } else {
+      const roundedPnl = Math.round(rawPnl);
+      state.balance = Math.max(0, Math.round(state.balance + roundedPnl));
+      const ratio = roundedPnl / Math.max(1, margin);
+      if (roundedPnl > 0) {
+        if (roundedPnl > state.maxWin) state.maxWin = roundedPnl;
+        if (!isAuto) SFX.profit(ratio);
+        spawnPopup(headX, headY, fmtYen(roundedPnl, true), '#34d399');
+        if (ratio >= 0.12) spawnParticles(headX, headY, '#34d399', ratio >= 0.35 ? 24 : 12);
+      } else if (roundedPnl < 0) {
+        if (!isAuto) SFX.loss();
+        spawnPopup(headX, headY, fmtYen(roundedPnl, true), '#fb7185');
+      } else {
+        if (!isAuto) SFX.even();
+        spawnPopup(headX, headY, fmtYen(0), '#cbd5e1');
+      }
+    }
+
+    state.trades++;
+    state.position = null;
+    syncControls();
+    updateHUD();
+
+    if (state.balance < BANKRUPT_LIMIT && !isAuto) {
+      endGame(true, isStopLoss);
+    }
+  }
+
+  function syncControls() {
+    const hasPos = !!state.position;
+    el.levPills.classList.toggle('hidden', hasPos);
+    el.entryRow.classList.toggle('hidden', hasPos);
+    el.closeRow.classList.toggle('hidden', !hasPos);
+  }
+
+  function triggerShake() {
+    state.shakeTimer = 0.3;
+    el.topHud.classList.remove('shake');
+    void el.topHud.offsetWidth;
+    el.topHud.classList.add('shake');
+  }
+
+  function clearShake() {
+    state.shakeTimer = 0;
+    el.topHud.classList.remove('shake');
+  }
+
+  function spawnPopup(x, y, text, color) {
+    state.popups.push({ x, y, text, color, life: 1.15, maxLife: 1.15 });
+  }
+
+  function spawnParticles(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 60 + Math.random() * 190;
+      state.particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 40,
+        color,
+        life: 0.65 + Math.random() * 0.35,
+        maxLife: 1.0,
+        size: 2 + Math.random() * 2.5
+      });
+    }
+  }
+
+  // =========================================================
+  // 座標変換 & チャート描画
+  // =========================================================
+  function priceToY(p) {
+    const top = viewH * 0.18;
+    const bottom = viewH * 0.74; // 下部26%をセーフエリアとして確保
+    const span = Math.max(0.001, state.viewMax - state.viewMin);
+    return bottom - ((p - state.viewMin) / span) * (bottom - top);
+  }
+
+  function updateAutoScale(dt) {
+    let mn = Infinity, mx = -Infinity;
+    for (const pt of state.points) {
+      if (pt.price < mn) mn = pt.price;
+      if (pt.price > mx) mx = pt.price;
+    }
+    if (state.position) {
+      mn = Math.min(mn, state.position.entry);
+      mx = Math.max(mx, state.position.entry);
+      const liq = state.position.liqPrice;
+      if (Math.abs(liq - state.price) / state.price < 0.08) {
+        mn = Math.min(mn, liq);
+        mx = Math.max(mx, liq);
+      }
+    }
+    const rawSpan = Math.max(0.55, mx - mn);
+    const targetMin = mn - rawSpan * 0.16;
+    const targetMax = mx + rawSpan * 0.16;
+
+    const lerp = 1 - Math.exp(-dt * 6.5);
+    state.viewMin += (targetMin - state.viewMin) * lerp;
+    state.viewMax += (targetMax - state.viewMax) * lerp;
+  }
+
+  function drawChart(now, dt) {
+    ensureCanvasSize();
+    const W = viewW, H = viewH;
+
+    // 背景クリア（シェイク時も画面端が欠けないよう全面塗ってから座標変換）
+    ctx.fillStyle = '#06080d';
+    ctx.fillRect(0, 0, W, H);
+
+    const pts = state.points;
+    if (pts.length < 2) return;
+
+    let shakeX = 0;
+    if (state.shakeTimer > 0) {
+      state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+      const intensity = (state.shakeTimer / 0.3) * 5;
+      shakeX = Math.sin(state.shakeTimer * 75) * intensity;
+    }
+
+    ctx.save();
+    if (shakeX !== 0) ctx.translate(shakeX, 0);
+
+    const headX = getHeadX();
+    const stepX = headX / (MAX_POINTS - 1);
+
+    // 微細な水平グリッド（3本）と右端価格目盛
+    const topY = H * 0.18;
+    const botY = H * 0.74;
+    ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i <= 3; i++) {
+      const ratio = i / 3;
+      const y = botY - ratio * (botY - topY);
+      const pVal = state.viewMin + ratio * (state.viewMax - state.viewMin);
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.07)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.34)';
+      ctx.fillText(pVal.toFixed(2), W - 14, y - 8);
+    }
+
+    // 曲線カラー決定（丸めた損益で統一し、パルス色も明示定義）
+    const roundedPnl = state.position ? Math.round(getPnl()) : 0;
+    let lineColor = '#38bdf8';
+    let glowColor = 'rgba(56, 189, 248, 0.55)';
+    let pulseColor = 'rgba(56, 189, 248, 0.22)';
+    let gradTop = 'rgba(56, 189, 248, 0.18)';
+
+    if (state.position) {
+      if (roundedPnl > 0) {
+        lineColor = '#10b981';
+        glowColor = 'rgba(16, 185, 129, 0.65)';
+        pulseColor = 'rgba(16, 185, 129, 0.24)';
+        gradTop = 'rgba(16, 185, 129, 0.22)';
+      } else if (roundedPnl < 0) {
+        lineColor = '#f43f5e';
+        glowColor = 'rgba(244, 63, 94, 0.65)';
+        pulseColor = 'rgba(244, 63, 94, 0.24)';
+        gradTop = 'rgba(244, 63, 94, 0.22)';
+      }
+    }
+
+    // ポジション保有時：建値ラインと現在曲線の間を塗りつぶし
+    if (state.position) {
+      const entryY = priceToY(state.position.entry);
+      const fillCol = roundedPnl > 0
+        ? 'rgba(16, 185, 129, 0.18)'
+        : roundedPnl < 0
+          ? 'rgba(244, 63, 94, 0.2)'
+          : 'rgba(56, 189, 248, 0.12)';
+
+      let startIdx = 0;
+      for (let i = pts.length - 1; i >= 0; i--) {
+        if (pts[i].tick <= state.position.entryTick) {
+          startIdx = i;
+          break;
+        }
+      }
+
+      ctx.save();
+      ctx.beginPath();
+      const sx = headX - (pts.length - 1 - startIdx) * stepX;
+      ctx.moveTo(sx, entryY);
+      for (let i = startIdx; i < pts.length; i++) {
+        const x = headX - (pts.length - 1 - i) * stepX;
+        ctx.lineTo(x, priceToY(pts[i].price));
+      }
+      ctx.lineTo(headX, entryY);
+      ctx.closePath();
+      ctx.fillStyle = fillCol;
+      ctx.fill();
+      ctx.restore();
+    } else {
+      // 通常時：曲線下のソフトグラデーション
+      ctx.save();
+      ctx.beginPath();
+      const firstX = headX - (pts.length - 1) * stepX;
+      ctx.moveTo(firstX, priceToY(pts[0].price));
+      for (let i = 1; i < pts.length; i++) {
+        const x = headX - (pts.length - 1 - i) * stepX;
+        ctx.lineTo(x, priceToY(pts[i].price));
+      }
+      ctx.lineTo(headX, H);
+      ctx.lineTo(firstX, H);
+      ctx.closePath();
+
+      const grad = ctx.createLinearGradient(0, topY, 0, H * 0.88);
+      grad.addColorStop(0, gradTop);
+      grad.addColorStop(1, 'rgba(6, 8, 13, 0)');
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 建値ライン & ロスカット(LC)ライン
+    if (state.position) {
+      const p = state.position;
+      const entryY = priceToY(p.entry);
+      const rawLiqY = priceToY(p.liqPrice);
+
+      // 建値破線
+      ctx.save();
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = 'rgba(241, 245, 249, 0.55)';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(0, entryY);
+      ctx.lineTo(W, entryY);
+      ctx.stroke();
+      ctx.restore();
+
+      // ロスカット破線（表示範囲内のときのみ実価格座標に描画、画面外なら方向インジケーター表示）
+      if (rawLiqY >= topY && rawLiqY <= botY) {
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.72)';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(0, rawLiqY);
+        ctx.lineTo(W, rawLiqY);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.9)';
+        ctx.font = 'bold 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(`LC ${p.liqPrice.toFixed(2)}`, 14, rawLiqY - 4);
+      } else {
+        const isAbove = rawLiqY < topY;
+        const badgeY = isAbove ? topY + 6 : botY - 6;
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.72)';
+        ctx.font = 'bold 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = isAbove ? 'top' : 'bottom';
+        ctx.fillText(`${isAbove ? '▲' : '▼'} LC ${p.liqPrice.toFixed(2)}`, 14, badgeY);
+      }
+    }
+
+    // メイン発光プライスライン
+    ctx.save();
+    ctx.strokeStyle = lineColor;
+    ctx.lineWidth = 2.6;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      const x = headX - (pts.length - 1 - i) * stepX;
+      const y = priceToY(pts[i].price);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // 脈打つ先頭ドット & 右側現在価格タグ
+    const headY = priceToY(state.price);
+    const pulse = 1 + Math.sin(now * 0.008) * 0.35;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(headX, headY, 9 * pulse, 0, Math.PI * 2);
+    ctx.fillStyle = pulseColor;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(headX, headY, 4.2, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = lineColor;
+    ctx.shadowBlur = 14;
+    ctx.fill();
+    ctx.restore();
+
+    const tagW = PRICE_TAG_W, tagH = 22;
+    const tagX = W - tagW - 10;
+    const tagY = headY - tagH / 2;
+
+    // 右側スペースへの薄いガイド線（狭幅で逆転しないよう余白がある場合のみ描画）
+    if (tagX - 6 > headX + 10) {
+      ctx.save();
+      ctx.setLineDash([2, 4]);
+      ctx.strokeStyle = 'rgba(241, 245, 249, 0.22)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(headX + 10, headY);
+      ctx.lineTo(tagX - 6, headY);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.fillStyle = lineColor;
+    ctx.beginPath();
+    drawRoundedRect(ctx, tagX, tagY, tagW, tagH, 6);
+    ctx.fill();
+
+    ctx.fillStyle = '#06080d';
+    ctx.font = 'bold 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(state.price.toFixed(2), tagX + tagW / 2, headY + 0.5);
+
+    // パーティクル更新・描画
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const pt = state.particles[i];
+      pt.life -= dt;
+      if (pt.life <= 0) { state.particles.splice(i, 1); continue; }
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vy += 180 * dt;
+      const a = Math.max(0, pt.life / pt.maxLife);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = pt.color;
+      ctx.shadowColor = pt.color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // フローティング損益ポップアップ描画（画面端で見切れないようクランプ）
+    for (let i = state.popups.length - 1; i >= 0; i--) {
+      const pop = state.popups[i];
+      pop.life -= dt;
+      if (pop.life <= 0) { state.popups.splice(i, 1); continue; }
+      const prog = 1 - pop.life / pop.maxLife;
+      const yOff = prog * 68;
+      const alpha = prog < 0.7 ? 1 : (1 - prog) / 0.3;
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, alpha);
+      const fontSize = W < 400 ? 18 : 22;
+      ctx.font = `900 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      const textW = ctx.measureText(pop.text).width;
+      const marginX = 14;
+      const maxTextW = Math.max(40, W - marginX * 2);
+      const clampedX = textW >= maxTextW
+        ? W / 2
+        : Math.max(textW / 2 + marginX, Math.min(W - textW / 2 - marginX, pop.x));
+      const clampedY = Math.max(36, pop.y - 22 - yOff);
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = pop.color;
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+      ctx.shadowBlur = 12;
+      ctx.fillText(pop.text, clampedX, clampedY, maxTextW);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  // =========================================================
+  // HUD更新（差分のみDOM反映）
+  // =========================================================
+  function updateHUD() {
+    const rawPnl = getPnl();
+    const roundedPnl = Math.round(rawPnl);
+    const equity = state.balance + roundedPnl;
+
+    const equityText = fmtYen(equity);
+    if (hudCache.equityText !== equityText) {
+      hudCache.equityText = equityText;
+      el.equityMain.textContent = equityText;
+    }
+
+    const timerText = Math.max(0, state.timeLeft).toFixed(1);
+    if (hudCache.timerText !== timerText) {
+      hudCache.timerText = timerText;
+      el.timerVal.textContent = timerText;
+    }
+
+    const timerUrgent = state.mode === 'playing' && state.timeLeft <= 10;
+    if (hudCache.timerUrgent !== timerUrgent) {
+      hudCache.timerUrgent = timerUrgent;
+      el.timerVal.classList.toggle('urgent', timerUrgent);
+    }
+
+    if (state.position) {
+      const pct = (roundedPnl / Math.max(1, state.position.margin)) * 100;
+      const pctStr = Math.abs(pct) < 0.05 ? '0.0' : pct.toFixed(1);
+      const pctSign = pct >= 0.05 ? '+' : '';
+      const pnlText = `${fmtYen(roundedPnl, true)} (${pctSign}${pctStr}%)`;
+      const pnlTone = roundedPnl > 0 ? 'bull-txt' : roundedPnl < 0 ? 'bear-txt' : '';
+      const pnlClass = `equity-pnl mono show ${pnlTone}`.trim();
+
+      if (hudCache.pnlShow !== true) {
+        hudCache.pnlShow = true;
+        el.equityPnl.setAttribute('aria-hidden', 'false');
+      }
+      if (hudCache.pnlText !== pnlText) {
+        hudCache.pnlText = pnlText;
+        el.equityPnl.textContent = pnlText;
+      }
+      if (hudCache.pnlClass !== pnlClass) {
+        hudCache.pnlClass = pnlClass;
+        el.equityPnl.className = pnlClass;
+      }
+
+      const closePnlText = fmtYen(roundedPnl, true);
+      if (hudCache.closePnlText !== closePnlText) {
+        hudCache.closePnlText = closePnlText;
+        el.closeBtnPnl.textContent = closePnlText;
+      }
+
+      const closeTone = roundedPnl > 0 ? 'profit' : roundedPnl < 0 ? 'loss' : '';
+      const closeBtnClass = `trade-btn btn-close ${closeTone}`.trim();
+      if (hudCache.closeBtnClass !== closeBtnClass) {
+        hudCache.closeBtnClass = closeBtnClass;
+        el.closeBtn.className = closeBtnClass;
+      }
+
+      const lossRatio = getLossRatio();
+      const dangerOpacity = lossRatio > 0.5 ? ((lossRatio - 0.5) / 0.5 * 0.9).toFixed(3) : '0';
+      if (hudCache.dangerOpacity !== dangerOpacity) {
+        hudCache.dangerOpacity = dangerOpacity;
+        el.dangerVignette.style.opacity = dangerOpacity;
+      }
+    } else {
+      if (hudCache.pnlShow !== false) {
+        hudCache.pnlShow = false;
+        hudCache.pnlClass = 'equity-pnl mono';
+        el.equityPnl.className = 'equity-pnl mono';
+        el.equityPnl.setAttribute('aria-hidden', 'true');
+      }
+      if (hudCache.dangerOpacity !== '0') {
+        hudCache.dangerOpacity = '0';
+        el.dangerVignette.style.opacity = '0';
+      }
+    }
+  }
+
+  // =========================================================
+  // スパークライン描画（リザルト画面）
+  // =========================================================
+  function drawSparkline(history) {
+    const c = el.sparkCanvas;
+    const rect = c.getBoundingClientRect();
+    const r = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, rect.width);
+    const h = Math.max(1, rect.height);
+    c.width = Math.floor(w * r);
+    c.height = Math.floor(h * r);
+    const g = c.getContext('2d');
+    g.setTransform(r, 0, 0, r, 0, 0);
+    g.clearRect(0, 0, w, h);
+
+    if (history.length < 2) return;
+    const mn = Math.min(INITIAL_CAPITAL, ...history);
+    const mx = Math.max(INITIAL_CAPITAL, ...history);
+    const span = mx - mn;
+    const toY = (v) => span < 1 ? h / 2 : h - 8 - ((v - mn) / span) * (h - 16);
+
+    // 基準線（¥1,000,000）
+    const baseY = toY(INITIAL_CAPITAL);
+    g.save();
+    g.setLineDash([3, 4]);
+    g.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(0, baseY);
+    g.lineTo(w, baseY);
+    g.stroke();
+    g.restore();
+
+    const last = history[history.length - 1];
+    const col = last > INITIAL_CAPITAL ? '#10b981' : last < INITIAL_CAPITAL ? '#f43f5e' : '#38bdf8';
+
+    g.strokeStyle = col;
+    g.lineWidth = 2.2;
+    g.lineJoin = 'round';
+    g.beginPath();
+    for (let i = 0; i < history.length; i++) {
+      const x = (i / (history.length - 1)) * w;
+      const y = toY(history[i]);
+      if (i === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+
+  // =========================================================
+  // ホスト権威型 P2P 対戦ルームエンジン（ホストのブラウザで動作）
+  // =========================================================
+  function sanitizeName(raw) {
+    const cleaned = String(raw ?? '')
+      .replace(/[\u0000-\u001f\u007f]/g, '')
+      .trim()
+      .slice(0, 14);
+    return cleaned || `Trader-${Math.floor(100 + Math.random() * 900)}`;
+  }
+
+  function generateRoomCode() {
+    let code = '';
+    for (let i = 0; i < 4; i++) {
+      code += ROOM_CODE_CHARS[Math.floor(Math.random() * ROOM_CODE_CHARS.length)];
+    }
+    return code;
+  }
+
+  class HostRoom {
+    constructor(code, hostId, hostName) {
+      this.code = code;
+      this.hostId = hostId;
+      this.status = 'lobby'; // 'lobby' | 'countdown' | 'playing' | 'result'
+      this.players = new Map();
+      this.destroyed = false;
+
+      this.timeLeft = GAME_DURATION;
+      this.countdownLeft = 0;
+      this.price = 100.0;
+      this.tickCounter = 0;
+      this.points = [];
+      this.pendingPoints = [];
+      this.ticksSinceBroadcast = 0;
+
+      this.phase = 'up';
+      this.phaseTimer = 4.0;
+      this.subTimer = 1.5;
+      this.pullback = false;
+      this.rangeCenter = 100.0;
+
+      this.newsSchedule = [];
+      this.activeNews = null;
+      this.newsDrift = 0;
+      this.newsShockTimer = 0;
+
+      this.loopHandle = null;
+      this.lastLoopMs = 0;
+      this.accumDt = 0;
+
+      this.initWave();
+      this.addPlayer(hostId, hostName, null, true);
+    }
+
+    initWave() {
+      this.price = 100.0;
+      this.tickCounter = 0;
+      this.points = [];
+      this.pendingPoints = [];
+      this.ticksSinceBroadcast = 0;
+
+      let p = 100.0;
+      let drift = 0.0004;
+      for (let i = 0; i < MAX_POINTS; i++) {
+        if (i % 45 === 0) drift = (Math.random() - 0.5) * 0.0012;
+        p = Math.max(40, p * (1 + drift + randN() * 0.0014));
+        this.points.push({ tick: this.tickCounter++, price: p });
+      }
+      this.price = p;
+      this.pickPhase();
+    }
+
+    pickPhase() {
+      const r = Math.random();
+      if (r < 0.35) {
+        this.phase = 'up';
+        this.phaseTimer = 4.5 + Math.random() * 4.5;
+      } else if (r < 0.7) {
+        this.phase = 'down';
+        this.phaseTimer = 4.5 + Math.random() * 4.5;
+      } else if (r < 0.88) {
+        this.phase = 'range';
+        this.rangeCenter = this.price;
+        this.phaseTimer = 4.0 + Math.random() * 3.5;
+      } else {
+        this.phase = 'squeeze';
+        this.rangeCenter = this.price;
+        this.phaseTimer = 2.5 + Math.random() * 1.5;
+      }
+      this.pullback = false;
+      this.subTimer = 1.5 + Math.random() * 1.4;
+    }
+
+    scheduleNews() {
+      const count = Math.random() < 0.5 ? 3 : 4;
+      const pool = shuffle(NEWS_EVENTS);
+      this.newsSchedule = [];
+      const span = 44 / count;
+      for (let i = 0; i < count; i++) {
+        const at = 8 + i * span + Math.random() * (span * 0.5);
+        this.newsSchedule.push({ at, triggered: false, news: pool[i % pool.length] });
+      }
+      this.activeNews = null;
+      this.newsDrift = 0;
+      this.newsShockTimer = 0;
+    }
+
+    _sendTo(player, payload) {
+      if (this.destroyed || !player.connected) return;
+      if (player.isLocal) {
+        queueMicrotask(() => {
+          if (!this.destroyed && mp.hostRoom === this) {
+            handleServerMsg(payload);
+          }
+        });
+      } else if (player.conn) {
+        if (player.conn.open) {
+          try { player.conn.send(payload); } catch {}
+        } else if (typeof player.conn.once === 'function') {
+          player.conn.once('open', () => {
+            if (!this.destroyed && player.connected && player.conn) {
+              try { player.conn.send(payload); } catch {}
+            }
+          });
+        }
+      }
+    }
+
+    broadcast(payload) {
+      for (const p of this.players.values()) {
+        this._sendTo(p, payload);
+      }
+    }
+
+    getConnectedPlayers() {
+      const list = [];
+      for (const p of this.players.values()) {
+        if (p.connected) list.push(p);
+      }
+      return list;
+    }
+
+    addPlayer(id, name, conn, isLocal = false) {
+      if (this.players.has(id)) {
+        return { ok: true, player: this.players.get(id) };
+      }
+      if (this.getConnectedPlayers().length >= MAX_PLAYERS_PER_ROOM) {
+        return { ok: false, error: `ルームが満員です（最大${MAX_PLAYERS_PER_ROOM}人）` };
+      }
+      if (this.status === 'countdown' || this.status === 'playing') {
+        return { ok: false, error: 'このルームは現在試合中です。終了後に参加してください。' };
+      }
+
+      const player = {
+        id,
+        name: sanitizeName(name),
+        conn,
+        isLocal,
+        connected: true,
+        balance: INITIAL_CAPITAL,
+        leverage: 10,
+        position: null,
+        trades: 0,
+        maxWin: 0,
+        bankrupt: false,
+        equityHistory: [INITIAL_CAPITAL],
+        equitySampleTimer: 0,
+        entryGuardUntil: 0,
+      };
+      this.players.set(id, player);
+
+      this._sendTo(player, {
+        type: 'joined_room',
+        playerId: id,
+        roomCode: this.code,
+        hostId: this.hostId,
+        status: this.status,
+        name: player.name,
+        leverage: player.leverage,
+      });
+      this.broadcastRoomState();
+      return { ok: true, player };
+    }
+
+    removePlayer(id) {
+      const p = this.players.get(id);
+      if (!p) return;
+
+      if (this.status === 'playing' || this.status === 'countdown') {
+        if (p.position && this.status === 'playing') {
+          this._closePosition(p, true, false);
+        }
+        p.connected = false;
+        p.conn = null;
+      } else {
+        this.players.delete(id);
+      }
+
+      if (this.status === 'playing') {
+        this._checkAllFinished();
+      }
+      this.broadcastRoomState();
+    }
+
+    getPlayerPnl(p) {
+      if (!p.position) return 0;
+      return (this.price - p.position.entry) * p.position.side * p.position.qty;
+    }
+
+    getPlayerLossRatio(p) {
+      if (!p.position) return 0;
+      const pnl = this.getPlayerPnl(p);
+      if (pnl >= 0) return 0;
+      return Math.min(1, -pnl / (p.position.margin * LIQ_LOSS_RATIO));
+    }
+
+    getPlayerEquity(p) {
+      return Math.max(0, Math.round(p.balance + Math.round(this.getPlayerPnl(p))));
+    }
+
+    buildLeaderboard() {
+      const rows = [];
+      for (const p of this.players.values()) {
+        rows.push({
+          id: p.id,
+          name: p.name,
+          equity: this.getPlayerEquity(p),
+          balance: p.balance,
+          bankrupt: p.bankrupt,
+          connected: p.connected,
+          side: p.position ? p.position.side : 0,
+          lev: p.position ? p.position.lev : p.leverage,
+          trades: p.trades,
+          maxWin: p.maxWin,
+        });
+      }
+      rows.sort((a, b) => {
+        if (a.bankrupt !== b.bankrupt) return a.bankrupt ? 1 : -1;
+        if (b.equity !== a.equity) return b.equity - a.equity;
+        return b.maxWin - a.maxWin;
+      });
+      return rows.map((row, idx) => ({ ...row, rank: idx + 1 }));
+    }
+
+    broadcastRoomState() {
+      const players = [];
+      for (const p of this.players.values()) {
+        if (!p.connected && (this.status === 'lobby' || this.status === 'result')) continue;
+        players.push({
+          id: p.id,
+          name: p.name,
+          isHost: p.id === this.hostId,
+          connected: p.connected,
+        });
+      }
+      this.broadcast({
+        type: 'room_state',
+        roomCode: this.code,
+        status: this.status,
+        hostId: this.hostId,
+        maxPlayers: MAX_PLAYERS_PER_ROOM,
+        players,
+      });
+    }
+
+    startMatch(requesterId) {
+      if (requesterId !== this.hostId) return;
+      if (this.status !== 'lobby' && this.status !== 'result') return;
+
+      for (const [id, p] of this.players.entries()) {
+        if (!p.connected) this.players.delete(id);
+      }
+
+      this.initWave();
+      this.scheduleNews();
+      this.timeLeft = GAME_DURATION;
+      this.countdownLeft = COUNTDOWN_SEC;
+      this.status = 'countdown';
+
+      for (const p of this.players.values()) {
+        p.balance = INITIAL_CAPITAL;
+        p.position = null;
+        p.trades = 0;
+        p.maxWin = 0;
+        p.bankrupt = false;
+        p.equityHistory = [INITIAL_CAPITAL];
+        p.equitySampleTimer = 0;
+        p.entryGuardUntil = 0;
+      }
+
+      const initPts = this.points.map(pt => ({ tick: pt.tick, price: pt.price }));
+      this.broadcast({
+        type: 'match_countdown',
+        roomCode: this.code,
+        seconds: COUNTDOWN_SEC,
+        price: this.price,
+        points: initPts,
+        leaderboard: this.buildLeaderboard(),
+      });
+      this.broadcastRoomState();
+      this._startLoop();
+    }
+
+    returnToLobby(requesterId) {
+      if (requesterId !== this.hostId || this.status !== 'result') return;
+      for (const [id, p] of this.players.entries()) {
+        if (!p.connected) this.players.delete(id);
+      }
+      this.status = 'lobby';
+      this.broadcastRoomState();
+    }
+
+    handleSetLeverage(playerId, lev) {
+      const p = this.players.get(playerId);
+      if (!p || !p.connected || p.position || p.bankrupt) return;
+      if (!ALLOWED_LEVERAGES.has(lev)) return;
+      p.leverage = lev;
+      this._sendTo(p, { type: 'lev_updated', lev });
+    }
+
+    handleOpenPosition(playerId, side) {
+      if (this.status !== 'playing') return;
+      const p = this.players.get(playerId);
+      if (!p || !p.connected || p.position || p.bankrupt || p.balance < BANKRUPT_LIMIT) return;
+      if (side !== 1 && side !== -1) return;
+
+      const margin = p.balance;
+      const lev = p.leverage;
+      const qty = (margin * lev) / this.price;
+      const liqPrice = Math.max(0.01, this.price * (1 - side * (LIQ_LOSS_RATIO / lev)));
+
+      p.position = {
+        side,
+        entry: this.price,
+        qty,
+        margin,
+        lev,
+        liqPrice,
+        entryTick: this.tickCounter - 1,
+      };
+      p.entryGuardUntil = performance.now() + ENTRY_CLOSE_GUARD_MS;
+
+      this._sendTo(p, {
+        type: 'position_opened',
+        position: { ...p.position },
+        balance: p.balance,
+      });
+    }
+
+    handleClosePosition(playerId) {
+      if (this.status !== 'playing') return;
+      const p = this.players.get(playerId);
+      if (!p || !p.connected || !p.position) return;
+      if (performance.now() < p.entryGuardUntil) return;
+      this._closePosition(p, false, false);
+      this._checkAllFinished();
+    }
+
+    _closePosition(p, isAuto, isStopLoss) {
+      if (!p.position) return;
+      const margin = p.position.margin;
+      const rawPnl = this.getPlayerPnl(p);
+      let roundedPnl;
+
+      if (isStopLoss) {
+        const lossAmt = Math.round(margin * LIQ_LOSS_RATIO);
+        roundedPnl = -lossAmt;
+        p.balance = Math.max(0, Math.round(margin - lossAmt));
+      } else {
+        roundedPnl = Math.round(rawPnl);
+        p.balance = Math.max(0, Math.round(p.balance + roundedPnl));
+        if (roundedPnl > p.maxWin) p.maxWin = roundedPnl;
+      }
+
+      p.trades++;
+      p.position = null;
+      const becameBankrupt = p.balance < BANKRUPT_LIMIT;
+      if (becameBankrupt) p.bankrupt = true;
+
+      const ratio = roundedPnl / Math.max(1, margin);
+      this._sendTo(p, {
+        type: 'position_closed',
+        pnl: roundedPnl,
+        ratio,
+        balance: p.balance,
+        trades: p.trades,
+        maxWin: p.maxWin,
+        isAuto,
+        isStopLoss,
+        bankrupt: p.bankrupt,
+        price: this.price,
+      });
+
+      if (isStopLoss || becameBankrupt) {
+        this.broadcast({
+          type: 'player_event',
+          playerId: p.id,
+          name: p.name,
+          kind: becameBankrupt ? 'bankrupt' : 'stoploss',
+          pnl: roundedPnl,
+        });
+      }
+    }
+
+    _checkAllFinished() {
+      if (this.status !== 'playing') return;
+      const connected = this.getConnectedPlayers();
+      if (connected.length > 0 && connected.every(p => p.bankrupt)) {
+        this._finishMatch();
+      }
+    }
+
+    _stepMarketTick(stepDt) {
+      this.phaseTimer -= stepDt;
+      this.subTimer -= stepDt;
+
+      if (this.phaseTimer <= 0) {
+        const prev = this.phase;
+        this.pickPhase();
+        if (prev === 'squeeze') {
+          this.phase = Math.random() < 0.5 ? 'up' : 'down';
+          this.phaseTimer = 4.8 + Math.random() * 2.5;
+        }
+      }
+
+      if (this.subTimer <= 0) {
+        if (this.phase === 'up' || this.phase === 'down') {
+          this.pullback = !this.pullback;
+          this.subTimer = this.pullback ? (0.85 + Math.random() * 0.75) : (1.8 + Math.random() * 1.6);
+        } else {
+          this.subTimer = 1.8;
+        }
+      }
+
+      let drift = 0;
+      let vol = 0.0022;
+
+      if (this.phase === 'up') {
+        drift = this.pullback ? -0.0018 : 0.0038;
+        vol = 0.0022;
+      } else if (this.phase === 'down') {
+        drift = this.pullback ? 0.0018 : -0.0038;
+        vol = 0.0022;
+      } else if (this.phase === 'range') {
+        drift = (this.rangeCenter - this.price) * 0.0065;
+        vol = 0.0023;
+      } else {
+        drift = (this.rangeCenter - this.price) * 0.01;
+        vol = 0.0008;
+      }
+
+      if (this.newsShockTimer > 0) {
+        this.newsShockTimer = Math.max(0, this.newsShockTimer - stepDt);
+        const decay = this.newsShockTimer / 3.2;
+        drift += this.newsDrift * (0.35 + decay * 0.95);
+        vol += 0.0028;
+      }
+
+      drift += (100 - this.price) * 0.0001;
+
+      const ret = drift * stepDt * 2.3 + randN() * vol * Math.sqrt(stepDt * 4.2);
+      this.price = Math.max(20, this.price * (1 + ret));
+
+      const pt = { tick: this.tickCounter++, price: this.price };
+      this.points.push(pt);
+      if (this.points.length > MAX_POINTS) this.points.shift();
+      this.pendingPoints.push(pt);
+    }
+
+    _stepNews(elapsed, stepDt) {
+      for (const item of this.newsSchedule) {
+        if (!item.triggered && elapsed >= item.at) {
+          item.triggered = true;
+          this.activeNews = { stage: 'warn', timer: 1.2, news: item.news };
+          this.broadcast({ type: 'news', stage: 'warn', text: '⚡ 速報' });
+        }
+      }
+
+      if (this.activeNews) {
+        this.activeNews.timer -= stepDt;
+        if (this.activeNews.stage === 'warn' && this.activeNews.timer <= 0) {
+          const n = this.activeNews.news;
+          this.activeNews.stage = 'impact';
+          this.activeNews.timer = 3.5;
+          this.newsShockTimer = 3.2;
+          this.newsDrift = n.dir * 0.0125 * n.power;
+          this.phase = n.dir > 0 ? 'up' : 'down';
+          this.phaseTimer = 5.0;
+          this.pullback = false;
+          this.subTimer = 3.2;
+
+          this.broadcast({ type: 'news', stage: 'impact', text: n.text, dir: n.dir });
+        } else if (this.activeNews.stage === 'impact' && this.activeNews.timer <= 0) {
+          this.activeNews = null;
+          this.broadcast({ type: 'news', stage: 'clear' });
+        }
+      }
+    }
+
+    _startLoop() {
+      this._stopLoop();
+      this.lastLoopMs = performance.now();
+      this.accumDt = 0;
+      this.loopHandle = setInterval(() => this._onLoopTick(), 16);
+    }
+
+    _stopLoop() {
+      if (this.loopHandle) {
+        clearInterval(this.loopHandle);
+        this.loopHandle = null;
+      }
+    }
+
+    _onLoopTick() {
+      if (this.destroyed) {
+        this._stopLoop();
+        return;
+      }
+      const now = performance.now();
+      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastLoopMs) / 1000));
+      this.lastLoopMs = now;
+      this.accumDt += dt;
+
+      while (this.accumDt >= FIXED_DT) {
+        this.accumDt -= FIXED_DT;
+
+        if (this.status === 'countdown') {
+          this._stepMarketTick(FIXED_DT);
+          this.countdownLeft -= FIXED_DT;
+          this.ticksSinceBroadcast++;
+
+          if (this.countdownLeft <= 0) {
+            this.countdownLeft = 0;
+            this.status = 'playing';
+            this.timeLeft = GAME_DURATION;
+            this.broadcast({
+              type: 'match_start',
+              timeLeft: this.timeLeft,
+              price: this.price,
+              points: this.pendingPoints.splice(0),
+              leaderboard: this.buildLeaderboard(),
+            });
+            this.ticksSinceBroadcast = 0;
+            this.broadcastRoomState();
+          } else if (this.ticksSinceBroadcast >= BROADCAST_EVERY_TICKS) {
+            this.ticksSinceBroadcast = 0;
+            this.broadcast({
+              type: 'countdown_tick',
+              countdownLeft: this.countdownLeft,
+              price: this.price,
+              points: this.pendingPoints.splice(0),
+            });
+          }
+          continue;
+        }
+
+        if (this.status !== 'playing') {
+          this._stopLoop();
+          return;
+        }
+
+        this._stepMarketTick(FIXED_DT);
+        this.timeLeft -= FIXED_DT;
+        const elapsed = GAME_DURATION - this.timeLeft;
+        this._stepNews(elapsed, FIXED_DT);
+
+        for (const p of this.players.values()) {
+          if (!p.connected || p.bankrupt) continue;
+
+          p.equitySampleTimer += FIXED_DT;
+          if (p.equitySampleTimer >= 0.4) {
+            p.equitySampleTimer = 0;
+            p.equityHistory.push(this.getPlayerEquity(p));
+          }
+
+          if (p.position && this.getPlayerLossRatio(p) >= 1) {
+            this._closePosition(p, false, true);
+          }
+        }
+
+        this._checkAllFinished();
+        if (this.status !== 'playing') return;
+
+        if (this.timeLeft <= 0) {
+          this.timeLeft = 0;
+          for (const p of this.players.values()) {
+            if (p.position) this._closePosition(p, true, false);
+          }
+          this._finishMatch();
+          return;
+        }
+
+        this.ticksSinceBroadcast++;
+        if (this.ticksSinceBroadcast >= BROADCAST_EVERY_TICKS) {
+          this.ticksSinceBroadcast = 0;
+          this.broadcast({
+            type: 'tick',
+            timeLeft: this.timeLeft,
+            price: this.price,
+            points: this.pendingPoints.splice(0),
+            leaderboard: this.buildLeaderboard(),
+          });
+        }
+      }
+    }
+
+    _finishMatch() {
+      if (this.status !== 'playing') return;
+      this.status = 'result';
+      this._stopLoop();
+      this.activeNews = null;
+      this.newsDrift = 0;
+      this.newsShockTimer = 0;
+
+      for (const p of this.players.values()) {
+        const finalScore = Math.max(0, Math.round(p.balance));
+        if (finalScore < BANKRUPT_LIMIT) p.bankrupt = true;
+        p.equityHistory.push(finalScore);
+      }
+
+      const leaderboard = this.buildLeaderboard();
+      for (const p of this.players.values()) {
+        this._sendTo(p, {
+          type: 'match_end',
+          roomCode: this.code,
+          hostId: this.hostId,
+          leaderboard,
+          myHistory: [...p.equityHistory],
+          myBalance: Math.max(0, Math.round(p.balance)),
+          myTrades: p.trades,
+          myMaxWin: p.maxWin,
+          myBankrupt: p.bankrupt,
+        });
+      }
+      this.broadcastRoomState();
+    }
+
+    destroy() {
+      this.destroyed = true;
+      this._stopLoop();
+      for (const p of this.players.values()) {
+        if (!p.isLocal && p.conn) {
+          try { p.conn.close(); } catch {}
+        }
+      }
+      this.players.clear();
+    }
+  }
+
+  // =========================================================
+  // マルチプレイ通信（WebRTC / PeerJS）& UI管理
+  // =========================================================
+  const mp = {
+    peer: null,
+    hostConn: null,
+    hostRoom: null,
+    isHost: false,
+    playerId: null,
+    roomCode: null,
+    hostId: null,
+    status: 'idle',
+    players: [],
+    leaderboard: [],
+    maxPlayers: MAX_PLAYERS_PER_ROOM,
+    busy: false,
+    connectTimer: null,
+    feedTimer: null,
+    copyTimer: null,
+    leavingToTitle: false,
+  };
+
+  function isHttpOrigin() {
+    return window.location.protocol === 'http:' || window.location.protocol === 'https:';
+  }
+
+  function ensurePeerJs() {
+    if (typeof window.Peer === 'function') return Promise.resolve(window.Peer);
+    return new Promise((resolve, reject) => {
+      const start = Date.now();
+      const poll = () => {
+        if (typeof window.Peer === 'function') return resolve(window.Peer);
+        if (Date.now() - start > 2500) {
+          // プライマリCDNが失敗した場合はフォールバックCDNを動的ロード
+          const s = document.createElement('script');
+          s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+          s.onload = () => (typeof window.Peer === 'function' ? resolve(window.Peer) : reject(new Error('PeerJS unavailable')));
+          s.onerror = () => reject(new Error('PeerJS load failed'));
+          document.head.appendChild(s);
+          return;
+        }
+        setTimeout(poll, 100);
+      };
+      poll();
+    });
+  }
+
+  function setMpBusy(busy, label = '') {
+    mp.busy = busy;
+    el.createRoomBtn.disabled = busy;
+    el.joinRoomBtn.disabled = busy;
+    el.createRoomBtn.textContent = busy && label === 'create' ? 'ルーム作成中…' : 'ルームを作成';
+    el.joinRoomBtn.textContent = busy && label === 'join' ? '接続中…' : '参加';
+  }
+
+  function clearConnectTimer() {
+    if (mp.connectTimer) {
+      clearTimeout(mp.connectTimer);
+      mp.connectTimer = null;
+    }
+  }
+
+  function showMpError(msg) {
+    if (!msg) {
+      el.mpError.textContent = '';
+      el.mpError.classList.add('hidden');
+      return;
+    }
+    el.mpError.textContent = msg;
+    el.mpError.classList.remove('hidden');
+  }
+
+  function showFeed(text) {
+    el.mpFeed.textContent = text;
+    el.mpFeed.classList.add('show');
+    if (mp.feedTimer) clearTimeout(mp.feedTimer);
+    mp.feedTimer = setTimeout(() => {
+      el.mpFeed.classList.remove('show');
+    }, 2400);
+  }
+
+  function mpSend(payload) {
+    if (mp.isHost && mp.hostRoom) {
+      switch (payload.type) {
+        case 'start_match': mp.hostRoom.startMatch(mp.playerId); return true;
+        case 'return_lobby': mp.hostRoom.returnToLobby(mp.playerId); return true;
+        case 'set_lev': mp.hostRoom.handleSetLeverage(mp.playerId, Number(payload.lev)); return true;
+        case 'open_pos': mp.hostRoom.handleOpenPosition(mp.playerId, Number(payload.side)); return true;
+        case 'close_pos': mp.hostRoom.handleClosePosition(mp.playerId); return true;
+        default: return false;
+      }
+    }
+    if (mp.hostConn && mp.hostConn.open) {
+      try {
+        mp.hostConn.send(payload);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  function attachGuestConn(room, conn) {
+    const guestId = conn.peer;
+    let joined = false;
+
+    conn.on('data', (msg) => {
+      if (!msg || typeof msg !== 'object' || room.destroyed) return;
+      if (msg.type === 'join_room') {
+        if (joined) return;
+        const res = room.addPlayer(guestId, msg.name, conn, false);
+        if (!res.ok) {
+          try { conn.send({ type: 'error', message: res.error }); } catch {}
+          setTimeout(() => { try { conn.close(); } catch {} }, 250);
+          return;
+        }
+        joined = true;
+        return;
+      }
+      if (!joined) return;
+
+      switch (msg.type) {
+        case 'set_lev': room.handleSetLeverage(guestId, Number(msg.lev)); break;
+        case 'open_pos': room.handleOpenPosition(guestId, Number(msg.side)); break;
+        case 'close_pos': room.handleClosePosition(guestId); break;
+        case 'leave_room':
+          joined = false;
+          room.removePlayer(guestId);
+          try { conn.close(); } catch {}
+          break;
+        default: break;
+      }
+    });
+
+    const onDisconnect = () => {
+      if (joined && !room.destroyed) {
+        joined = false;
+        room.removePlayer(guestId);
+      }
+    };
+    conn.on('close', onDisconnect);
+    conn.on('error', onDisconnect);
+  }
+
+  async function createMultiRoom(name, attempt = 0) {
+    showMpError('');
+    setMpBusy(true, 'create');
+    disconnectMulti(false, true);
+
+    let PeerCtor;
+    try {
+      PeerCtor = await ensurePeerJs();
+    } catch {
+      setMpBusy(false);
+      showMpError('通信ライブラリ（PeerJS）の読み込みに失敗しました。インターネット接続を確認してください。');
+      return;
+    }
+
+    const code = generateRoomCode();
+    const peerId = PEER_PREFIX + code;
+    const peer = new PeerCtor(peerId, PEER_CONFIG);
+    mp.peer = peer;
+    mp.isHost = true;
+
+    let opened = false;
+    clearConnectTimer();
+    mp.connectTimer = setTimeout(() => {
+      if (!opened && mp.peer === peer) {
+        disconnectMulti(false, true);
+        setMpBusy(false);
+        showMpError('ルーム作成がタイムアウトしました。通信環境を確認して再試行してください。');
+      }
+    }, 10_000);
+
+    peer.on('open', (id) => {
+      if (mp.peer !== peer) return;
+      opened = true;
+      clearConnectTimer();
+      setMpBusy(false);
+      mp.playerId = id;
+      const room = new HostRoom(code, id, name);
+      mp.hostRoom = room;
+    });
+
+    peer.on('connection', (conn) => {
+      if (mp.peer !== peer || !mp.hostRoom) {
+        try { conn.close(); } catch {}
+        return;
+      }
+      attachGuestConn(mp.hostRoom, conn);
+    });
+
+    peer.on('error', (err) => {
+      if (mp.peer !== peer) return;
+      if (!opened && err && err.type === 'unavailable-id' && attempt < 4) {
+        clearConnectTimer();
+        try { peer.destroy(); } catch {}
+        mp.peer = null;
+        createMultiRoom(name, attempt + 1);
+        return;
+      }
+      clearConnectTimer();
+      setMpBusy(false);
+      if (!opened) {
+        disconnectMulti(false, true);
+        showMpError('ルームの作成に失敗しました。ネットワーク環境を確認してもう一度お試しください。');
+      }
+    });
+  }
+
+  async function joinMultiRoom(name, rawCode) {
+    const code = String(rawCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '').trim();
+    if (!code) {
+      showMpError('ルームコードを入力してください');
+      return;
+    }
+
+    showMpError('');
+    setMpBusy(true, 'join');
+    disconnectMulti(false, true);
+
+    let PeerCtor;
+    try {
+      PeerCtor = await ensurePeerJs();
+    } catch {
+      setMpBusy(false);
+      showMpError('通信ライブラリ（PeerJS）の読み込みに失敗しました。インターネット接続を確認してください。');
+      return;
+    }
+
+    const peer = new PeerCtor(PEER_CONFIG);
+    mp.peer = peer;
+    mp.isHost = false;
+
+    let joinedRoom = false;
+    clearConnectTimer();
+    mp.connectTimer = setTimeout(() => {
+      if (!joinedRoom && mp.peer === peer) {
+        disconnectMulti(false, true);
+        setMpBusy(false);
+        showMpError(`ルーム「${code}」に接続できませんでした。コードが正しいか、ホストが待機中か確認してください。`);
+      }
+    }, 10_000);
+
+    peer.on('open', (id) => {
+      if (mp.peer !== peer) return;
+      mp.playerId = id;
+      const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
+      mp.hostConn = conn;
+
+      conn.on('open', () => {
+        if (mp.hostConn !== conn) return;
+        conn.send({ type: 'join_room', name });
+      });
+
+      conn.on('data', (msg) => {
+        if (mp.hostConn !== conn || !msg || typeof msg !== 'object') return;
+        if (msg.type === 'joined_room') {
+          joinedRoom = true;
+          clearConnectTimer();
+          setMpBusy(false);
+        } else if (msg.type === 'error' && !joinedRoom) {
+          clearConnectTimer();
+          setMpBusy(false);
+          disconnectMulti(false, true);
+          showMpError(msg.message || '参加できませんでした');
+          return;
+        }
+        handleServerMsg(msg);
+      });
+
+      conn.on('close', () => {
+        if (mp.hostConn !== conn) return;
+        clearConnectTimer();
+        setMpBusy(false);
+        const wasJoined = joinedRoom;
+        const wasLeaving = mp.leavingToTitle;
+        disconnectMulti(false, true);
+        if (wasJoined && !wasLeaving && state.gameType === 'multi' && state.mode !== 'title') {
+          exitMultiUiToLobby('ホストがルームを閉じたか、接続が切れました。');
+        }
+      });
+
+      conn.on('error', () => {
+        if (mp.hostConn !== conn) return;
+        clearConnectTimer();
+        setMpBusy(false);
+        if (!joinedRoom) {
+          disconnectMulti(false, true);
+          showMpError(`ルーム「${code}」への接続に失敗しました。`);
+        }
+      });
+    });
+
+    peer.on('error', (err) => {
+      if (mp.peer !== peer) return;
+      clearConnectTimer();
+      setMpBusy(false);
+      if (!joinedRoom) {
+        const msg = err && err.type === 'peer-unavailable'
+          ? `ルーム「${code}」が見つかりません。コードを確認してください。`
+          : '接続エラーが発生しました。通信環境を確認してください。';
+        disconnectMulti(false, true);
+        showMpError(msg);
+      }
+    });
+  }
+
+  function disconnectMulti(toTitle = false, silent = false) {
+    mp.leavingToTitle = toTitle;
+    clearConnectTimer();
+    if (!silent && !mp.isHost && mp.hostConn && mp.hostConn.open) {
+      try { mp.hostConn.send({ type: 'leave_room' }); } catch {}
+    }
+    if (mp.hostRoom) {
+      mp.hostRoom.destroy();
+      mp.hostRoom = null;
+    }
+    if (mp.hostConn) {
+      try { mp.hostConn.close(); } catch {}
+      mp.hostConn = null;
+    }
+    if (mp.peer) {
+      try { mp.peer.destroy(); } catch {}
+      mp.peer = null;
+    }
+    mp.isHost = false;
+    mp.roomCode = null;
+    mp.hostId = null;
+    mp.players = [];
+    mp.leaderboard = [];
+    setMpBusy(false);
+    if (!toTitle) mp.leavingToTitle = false;
+  }
+
+  function exitMultiUiToLobby(errorText = null) {
+    state.gameType = 'multi';
+    state.mode = 'lobby';
+    state.position = null;
+    state.mpBankrupt = false;
+    el.countdownOverlay.classList.add('hidden');
+    el.liveBoard.classList.add('hidden');
+    el.spectatorBar.classList.add('hidden');
+    el.newsWrap.classList.remove('show');
+    el.dangerVignette.style.opacity = '0';
+    setControlsActive(false);
+    setOverlayVisible(el.titleOverlay, false);
+    setOverlayVisible(el.resultOverlay, false);
+    el.mpWaitingView.classList.add('hidden');
+    el.mpEntryView.classList.remove('hidden');
+    setOverlayVisible(el.multiOverlay, true);
+    if (errorText) showMpError(errorText);
+  }
+
+  function openMultiLobby(prefillCode = '') {
+    blurActiveElement();
+    state.gameType = 'multi';
+    state.mode = 'lobby';
+    if (!el.mpNameInput.value.trim()) {
+      el.mpNameInput.value = loadSavedName();
+    }
+    if (prefillCode) {
+      el.mpCodeInput.value = prefillCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    }
+    showMpError('');
+    setMpBusy(false);
+    el.mpWaitingView.classList.add('hidden');
+    el.mpEntryView.classList.remove('hidden');
+    setOverlayVisible(el.titleOverlay, false);
+    setOverlayVisible(el.resultOverlay, false);
+    setOverlayVisible(el.multiOverlay, true);
+  }
+
+  function backToTitle() {
+    blurActiveElement();
+    if (mp.peer || mp.hostRoom || mp.hostConn) disconnectMulti(true);
+    state.gameType = 'solo';
+    state.mode = 'title';
+    state.position = null;
+    state.mpBankrupt = false;
+    state.timeLeft = GAME_DURATION;
+    state.balance = INITIAL_CAPITAL;
+    el.countdownOverlay.classList.add('hidden');
+    el.liveBoard.classList.add('hidden');
+    el.spectatorBar.classList.add('hidden');
+    el.newsWrap.classList.remove('show');
+    el.dangerVignette.style.opacity = '0';
+    clearShake();
+    setControlsActive(false);
+    setOverlayVisible(el.multiOverlay, false);
+    setOverlayVisible(el.resultOverlay, false);
+    updateTitleBest();
+    resetHudCache();
+    updateHUD();
+    setOverlayVisible(el.titleOverlay, true);
+  }
+
+  function renderRoomPlayers() {
+    el.mpRoomCode.textContent = mp.roomCode || '----';
+    el.mpPlayerCount.textContent = `${mp.players.length} / ${mp.maxPlayers}`;
+    el.mpPlayerList.textContent = '';
+
+    for (const p of mp.players) {
+      const li = document.createElement('li');
+      li.className = `mp-player-item${p.id === mp.playerId ? ' me' : ''}`;
+
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = p.name;
+      li.appendChild(nameSpan);
+
+      const badges = document.createElement('span');
+      badges.className = 'mp-badges';
+      if (p.isHost) {
+        const b = document.createElement('span');
+        b.className = 'mp-badge host';
+        b.textContent = 'HOST';
+        badges.appendChild(b);
+      }
+      if (p.id === mp.playerId) {
+        const b = document.createElement('span');
+        b.className = 'mp-badge me';
+        b.textContent = 'YOU';
+        badges.appendChild(b);
+      }
+      li.appendChild(badges);
+      el.mpPlayerList.appendChild(li);
+    }
+
+    const isHost = mp.playerId && mp.playerId === mp.hostId;
+    el.mpStartMatchBtn.classList.toggle('hidden', !isHost);
+    el.mpCopyLinkBtn.textContent = isHttpOrigin() ? '招待リンクをコピー' : 'コードをコピー';
+    if (isHost) {
+      el.mpWaitHint.textContent = mp.players.length < 2
+        ? '招待リンクを共有して参加者を待てます（1人でも開始可・ホスト退出で終了）'
+        : `${mp.players.length}人が参加中！準備ができたら開始してください。`;
+    } else {
+      el.mpWaitHint.textContent = mp.status === 'result'
+        ? '前の試合が終了しました。ホストの次戦開始を待っています…'
+        : 'ホストが対戦を開始するのを待っています…';
+    }
+  }
+
+  function updateResultHostControls() {
+    if (state.gameType !== 'multi' || state.mode !== 'result') return;
+    const isHost = mp.playerId && mp.playerId === mp.hostId;
+    el.retryBtn.textContent = 'もう一度対戦';
+    el.retryBtn.classList.toggle('hidden', !isHost);
+    el.resLobbyBtn.classList.toggle('hidden', !isHost);
+    el.resWaitNote.classList.toggle('hidden', isHost);
+    el.resTitleBtn.textContent = 'ルームを退出';
+  }
+
+  function renderLiveBoard(leaderboard) {
+    if (!leaderboard || !leaderboard.length) return;
+    mp.leaderboard = leaderboard;
+    el.liveBoard.textContent = '';
+
+    const title = document.createElement('div');
+    title.className = 'live-board-title mono';
+    const left = document.createElement('span');
+    left.textContent = `ROOM ${mp.roomCode || ''}`;
+    const right = document.createElement('span');
+    right.textContent = `${leaderboard.length}P`;
+    title.appendChild(left);
+    title.appendChild(right);
+    el.liveBoard.appendChild(title);
+
+    const maxRows = window.innerHeight < 520 ? 4 : 8;
+    const visible = leaderboard.slice(0, maxRows);
+    const myRow = leaderboard.find(r => r.id === mp.playerId);
+    if (myRow && !visible.some(r => r.id === mp.playerId)) {
+      visible[visible.length - 1] = myRow;
+    }
+
+    for (const row of visible) {
+      const div = document.createElement('div');
+      div.className = `live-row${row.id === mp.playerId ? ' me' : ''}${row.bankrupt ? ' bankrupt' : ''}`;
+
+      const rk = document.createElement('span');
+      rk.className = 'live-rank mono';
+      rk.textContent = `${row.rank}`;
+      div.appendChild(rk);
+
+      const nw = document.createElement('span');
+      nw.className = 'live-name-wrap';
+      const nm = document.createElement('span');
+      nm.className = 'live-name';
+      nm.textContent = row.name;
+      nw.appendChild(nm);
+
+      if (row.bankrupt) {
+        const tag = document.createElement('span');
+        tag.className = 'live-pos dead';
+        tag.textContent = '破産';
+        nw.appendChild(tag);
+      } else if (row.side !== 0) {
+        const tag = document.createElement('span');
+        tag.className = `live-pos ${row.side > 0 ? 'buy' : 'sell'} mono`;
+        tag.textContent = `${row.side > 0 ? '買' : '売'}×${row.lev}`;
+        nw.appendChild(tag);
+      }
+      div.appendChild(nw);
+
+      const eq = document.createElement('span');
+      eq.className = `live-eq mono ${row.equity > INITIAL_CAPITAL ? 'bull-txt' : row.equity < INITIAL_CAPITAL ? 'bear-txt' : ''}`.trim();
+      eq.textContent = fmtYen(row.equity);
+      div.appendChild(eq);
+
+      el.liveBoard.appendChild(div);
+    }
+  }
+
+  function renderMultiResultBoard(leaderboard) {
+    el.mpResultBoard.textContent = '';
+    for (const row of leaderboard) {
+      const div = document.createElement('div');
+      const rankCls = row.rank <= 3 ? ` r${row.rank}` : '';
+      div.className = `mp-result-row${rankCls}${row.id === mp.playerId ? ' me' : ''}`;
+
+      const rk = document.createElement('div');
+      rk.className = 'mp-result-rank mono';
+      rk.textContent = `#${row.rank}`;
+      div.appendChild(rk);
+
+      const mid = document.createElement('div');
+      const nm = document.createElement('div');
+      nm.className = 'mp-result-name';
+      nm.textContent = row.name + (row.id === mp.playerId ? ' (あなた)' : '');
+      const sub = document.createElement('div');
+      sub.className = 'mp-result-sub mono';
+      sub.textContent = row.bankrupt
+        ? `破産 / 取引 ${row.trades}回`
+        : `取引 ${row.trades}回 / 最大利確 ${fmtYen(row.maxWin, row.maxWin > 0)}`;
+      mid.appendChild(nm);
+      mid.appendChild(sub);
+      div.appendChild(mid);
+
+      const score = document.createElement('div');
+      score.className = 'mp-result-score mono';
+      const eqDiv = document.createElement('div');
+      eqDiv.textContent = fmtYen(row.equity);
+      const roi = ((row.equity - INITIAL_CAPITAL) / INITIAL_CAPITAL) * 100;
+      const roiStr = Math.abs(roi) < 0.05 ? '0.0' : roi.toFixed(1);
+      const roiDiv = document.createElement('div');
+      roiDiv.className = `mp-result-sub ${roi > 0 ? 'bull-txt' : roi < 0 ? 'bear-txt' : ''}`.trim();
+      roiDiv.textContent = `${roi >= 0.05 ? '+' : ''}${roiStr}%`;
+      score.appendChild(eqDiv);
+      score.appendChild(roiDiv);
+      div.appendChild(score);
+
+      el.mpResultBoard.appendChild(div);
+    }
+  }
+
+  function applyServerPoints(newPoints, price) {
+    if (Array.isArray(newPoints) && newPoints.length > 0) {
+      for (const pt of newPoints) {
+        state.points.push({ tick: pt.tick, price: pt.price });
+        if (state.points.length > MAX_POINTS) state.points.shift();
+      }
+      state.tickCounter = state.points[state.points.length - 1].tick + 1;
+    }
+    if (typeof price === 'number') {
+      state.price = price;
+    }
+  }
+
+  function showMultiResult(msg) {
+    blurActiveElement();
+    const wasAlreadyBankrupt = state.mpBankrupt;
+    state.mode = 'result';
+    state.position = null;
+    state.resultReadyAt = performance.now() + RESULT_RETRY_GUARD_MS;
+    mp.hostId = msg.hostId;
+    mp.leaderboard = msg.leaderboard || [];
+
+    el.countdownOverlay.classList.add('hidden');
+    el.liveBoard.classList.add('hidden');
+    el.spectatorBar.classList.add('hidden');
+    el.newsWrap.classList.remove('show');
+    el.dangerVignette.style.opacity = '0';
+    el.timerVal.classList.remove('urgent');
+    hudCache.dangerOpacity = '0';
+    hudCache.timerUrgent = false;
+    setControlsActive(false);
+
+    const finalScore = Math.max(0, Math.round(msg.myBalance));
+    const isBankrupt = !!msg.myBankrupt || finalScore < BANKRUPT_LIMIT;
+    if (isBankrupt && !wasAlreadyBankrupt) {
+      SFX.bankrupt();
+    } else {
+      SFX.finish();
+    }
+
+    const totalPlayers = mp.leaderboard.length || 1;
+    const myEntry = mp.leaderboard.find(r => r.id === mp.playerId);
+    const myRank = myEntry ? myEntry.rank : totalPlayers;
+
+    let badgeColor = '#94a3b8';
+    if (isBankrupt) badgeColor = '#f43f5e';
+    else if (myRank === 1) badgeColor = '#fde047';
+    else if (myRank === 2) badgeColor = '#e2e8f0';
+    else if (myRank === 3) badgeColor = '#fdba74';
+
+    const roi = ((finalScore - INITIAL_CAPITAL) / INITIAL_CAPITAL) * 100;
+    const roiStr = Math.abs(roi) < 0.05 ? '0.0' : roi.toFixed(1);
+    const roiSign = roi >= 0.05 ? '+' : '';
+
+    state.equityHistory = Array.isArray(msg.myHistory) && msg.myHistory.length >= 2
+      ? msg.myHistory
+      : [INITIAL_CAPITAL, finalScore];
+
+    el.recordPill.classList.toggle('hidden', !(myRank === 1 && !isBankrupt && totalPlayers >= 2));
+    el.recordPill.textContent = 'WINNER';
+    el.resRank.textContent = isBankrupt ? '破産' : `${myRank}位 / ${totalPlayers}人`;
+    el.resRank.style.color = badgeColor;
+    el.resEquity.textContent = fmtYen(finalScore);
+    el.resRoi.textContent = `${roiSign}${roiStr}%`;
+    el.resRoi.className = `res-roi mono ${roi > 0 ? 'bull-txt' : roi < 0 ? 'bear-txt' : ''}`.trim();
+    el.resMeta.textContent = `取引 ${msg.myTrades}回 / 最大利確 ${fmtYen(msg.myMaxWin, msg.myMaxWin > 0)}`;
+
+    renderMultiResultBoard(mp.leaderboard);
+    el.mpResultBoard.classList.remove('hidden');
+    updateResultHostControls();
+
+    setOverlayVisible(el.resultOverlay, true);
+    requestAnimationFrame(() => drawSparkline(state.equityHistory));
+  }
+
+  function handleServerMsg(msg) {
+    switch (msg.type) {
+      case 'welcome':
+        mp.playerId = msg.playerId;
+        break;
+
+      case 'joined_room':
+        mp.playerId = msg.playerId;
+        mp.roomCode = msg.roomCode;
+        mp.hostId = msg.hostId;
+        mp.status = msg.status || 'lobby';
+        state.gameType = 'multi';
+        state.mode = 'lobby';
+        state.leverage = msg.leverage || 10;
+        syncLevButtons(state.leverage);
+        showMpError('');
+        el.mpEntryView.classList.add('hidden');
+        el.mpWaitingView.classList.remove('hidden');
+        setOverlayVisible(el.titleOverlay, false);
+        setOverlayVisible(el.resultOverlay, false);
+        setOverlayVisible(el.multiOverlay, true);
+        renderRoomPlayers();
+        break;
+
+      case 'left_room':
+        mp.roomCode = null;
+        mp.hostId = null;
+        mp.players = [];
+        mp.leaderboard = [];
+        if (!mp.leavingToTitle && state.gameType === 'multi') {
+          exitMultiUiToLobby();
+        }
+        break;
+
+      case 'room_state':
+        mp.roomCode = msg.roomCode;
+        mp.hostId = msg.hostId;
+        mp.status = msg.status;
+        mp.players = msg.players || [];
+        mp.maxPlayers = msg.maxPlayers || 8;
+        renderRoomPlayers();
+        if (state.gameType === 'multi' && state.mode === 'result') {
+          if (msg.status === 'lobby') {
+            state.mode = 'lobby';
+            setOverlayVisible(el.resultOverlay, false);
+            el.mpEntryView.classList.add('hidden');
+            el.mpWaitingView.classList.remove('hidden');
+            setOverlayVisible(el.multiOverlay, true);
+          } else {
+            updateResultHostControls();
+          }
+        }
+        break;
+
+      case 'match_countdown': {
+        blurActiveElement();
+        SFX.init();
+        state.gameType = 'multi';
+        state.mode = 'countdown';
+        state.mpBankrupt = false;
+        state.timeLeft = GAME_DURATION;
+        state.lastTickSec = 11;
+        state.balance = INITIAL_CAPITAL;
+        state.position = null;
+        state.trades = 0;
+        state.maxWin = 0;
+        state.equityHistory = [INITIAL_CAPITAL];
+        state.popups = [];
+        state.particles = [];
+        state.entryGuardUntil = 0;
+
+        state.points = (msg.points || []).map(pt => ({ tick: pt.tick, price: pt.price }));
+        state.price = msg.price;
+        state.tickCounter = state.points.length ? state.points[state.points.length - 1].tick + 1 : 0;
+
+        let mn = Infinity, mx = -Infinity;
+        for (const pt of state.points) {
+          if (pt.price < mn) mn = pt.price;
+          if (pt.price > mx) mx = pt.price;
+        }
+        if (Number.isFinite(mn) && Number.isFinite(mx)) {
+          const pad = Math.max(0.4, (mx - mn) * 0.25);
+          state.viewMin = mn - pad;
+          state.viewMax = mx + pad;
+        }
+
+        const startSec = Math.max(1, Math.ceil(msg.seconds || 3));
+        state.mpCountdownLastSec = startSec;
+        el.countdownNum.textContent = String(startSec);
+        SFX.tick();
+
+        el.flashOverlay.classList.remove('boom');
+        clearShake();
+        el.newsWrap.classList.remove('show');
+        el.spectatorBar.classList.add('hidden');
+        setOverlayVisible(el.titleOverlay, false);
+        setOverlayVisible(el.multiOverlay, false);
+        setOverlayVisible(el.resultOverlay, false);
+        setControlsActive(false);
+        el.countdownOverlay.classList.remove('hidden');
+        el.liveBoard.classList.remove('hidden');
+        renderLiveBoard(msg.leaderboard);
+        syncControls();
+        resetHudCache();
+        updateHUD();
+        break;
+      }
+
+      case 'countdown_tick': {
+        if (state.gameType !== 'multi' || state.mode !== 'countdown') return;
+        applyServerPoints(msg.points, msg.price);
+        const sec = Math.max(1, Math.ceil(msg.countdownLeft));
+        if (sec < state.mpCountdownLastSec) {
+          state.mpCountdownLastSec = sec;
+          el.countdownNum.textContent = String(sec);
+          SFX.tick();
+        }
+        break;
+      }
+
+      case 'match_start':
+        if (state.gameType !== 'multi') return;
+        applyServerPoints(msg.points, msg.price);
+        state.mode = 'playing';
+        state.timeLeft = msg.timeLeft;
+        state.lastTickSec = 11;
+        el.countdownOverlay.classList.add('hidden');
+        SFX.entry();
+        syncControls();
+        setControlsActive(true);
+        renderLiveBoard(msg.leaderboard);
+        updateHUD();
+        break;
+
+      case 'tick':
+        if (state.gameType !== 'multi' || state.mode !== 'playing') return;
+        applyServerPoints(msg.points, msg.price);
+        state.timeLeft = msg.timeLeft;
+        if (state.timeLeft <= 10 && state.timeLeft > 0) {
+          const sec = Math.ceil(state.timeLeft);
+          if (sec < state.lastTickSec) {
+            state.lastTickSec = sec;
+            SFX.tick();
+          }
+        }
+        renderLiveBoard(msg.leaderboard);
+        updateHUD();
+        break;
+
+      case 'news':
+        if (state.gameType !== 'multi' || state.mode !== 'playing') return;
+        if (msg.stage === 'warn') {
+          el.newsPill.className = 'news-pill warn';
+          el.newsPill.textContent = msg.text;
+          el.newsWrap.classList.add('show');
+          SFX.newsWarn();
+        } else if (msg.stage === 'impact') {
+          el.newsPill.className = `news-pill ${msg.dir > 0 ? 'bull' : 'bear'}`;
+          el.newsPill.textContent = msg.text;
+          el.newsWrap.classList.add('show');
+          SFX.newsHit(msg.dir);
+          triggerShake();
+        } else {
+          el.newsWrap.classList.remove('show');
+        }
+        break;
+
+      case 'lev_updated':
+        state.leverage = msg.lev;
+        syncLevButtons(msg.lev);
+        break;
+
+      case 'position_opened':
+        if (state.gameType !== 'multi' || state.mode !== 'playing') return;
+        state.position = msg.position;
+        state.balance = msg.balance;
+        state.entryGuardUntil = performance.now() + ENTRY_CLOSE_GUARD_MS;
+        SFX.entry();
+        syncControls();
+        updateHUD();
+        break;
+
+      case 'position_closed': {
+        if (state.gameType !== 'multi') return;
+        state.balance = msg.balance;
+        state.trades = msg.trades;
+        state.maxWin = msg.maxWin;
+        state.position = null;
+
+        const headX = getHeadX();
+        const headY = priceToY(msg.price ?? state.price);
+        if (msg.isStopLoss) {
+          SFX.stopLoss();
+          triggerShake();
+          el.flashOverlay.classList.remove('boom');
+          void el.flashOverlay.offsetWidth;
+          el.flashOverlay.classList.add('boom');
+          spawnPopup(headX, headY, `ロスカット ${fmtYen(msg.pnl)}`, '#fb7185');
+        } else if (msg.pnl > 0) {
+          if (!msg.isAuto) SFX.profit(msg.ratio);
+          spawnPopup(headX, headY, fmtYen(msg.pnl, true), '#34d399');
+          if (msg.ratio >= 0.12) spawnParticles(headX, headY, '#34d399', msg.ratio >= 0.35 ? 24 : 12);
+        } else if (msg.pnl < 0) {
+          if (!msg.isAuto) SFX.loss();
+          spawnPopup(headX, headY, fmtYen(msg.pnl, true), '#fb7185');
+        } else {
+          if (!msg.isAuto) SFX.even();
+          spawnPopup(headX, headY, fmtYen(0), '#cbd5e1');
+        }
+
+        if (msg.bankrupt) {
+          state.mpBankrupt = true;
+          setControlsActive(false);
+          el.spectatorBar.classList.remove('hidden');
+          if (!msg.isStopLoss && !msg.isAuto) SFX.bankrupt();
+        }
+
+        syncControls();
+        updateHUD();
+        break;
+      }
+
+      case 'player_event':
+        if (state.gameType !== 'multi' || state.mode !== 'playing') return;
+        if (msg.playerId !== mp.playerId) {
+          showFeed(msg.kind === 'bankrupt' ? `💀 ${msg.name} が破産！` : `⚡ ${msg.name} がロスカット！`);
+        }
+        break;
+
+      case 'match_end':
+        if (state.gameType !== 'multi') return;
+        showMultiResult(msg);
+        break;
+
+      case 'error':
+        showMpError(msg.message || 'エラーが発生しました');
+        break;
+
+      default:
+        break;
+    }
+  }
+
+  // =========================================================
+  // ゲーム進行（ソロ開始・終了・常時アニメーションループ）
+  // =========================================================
+  function startGame() {
+    if (state.mode === 'playing' || state.mode === 'countdown') return;
+    blurActiveElement();
+    SFX.init();
+    SFX.entry();
+    state.gameType = 'solo';
+    state.mode = 'playing';
+    state.mpBankrupt = false;
+    state.timeLeft = GAME_DURATION;
+    state.lastTickSec = 11;
+    state.balance = INITIAL_CAPITAL;
+    state.position = null;
+    state.trades = 0;
+    state.maxWin = 0;
+    state.equityHistory = [INITIAL_CAPITAL];
+    state.equitySampleTimer = 0;
+    state.popups = [];
+    state.particles = [];
+    state.entryGuardUntil = 0;
+
+    el.countdownOverlay.classList.add('hidden');
+    el.liveBoard.classList.add('hidden');
+    el.spectatorBar.classList.add('hidden');
+    el.mpResultBoard.classList.add('hidden');
+    el.resWaitNote.classList.add('hidden');
+    el.resLobbyBtn.classList.add('hidden');
+    el.retryBtn.classList.remove('hidden');
+    el.retryBtn.textContent = 'もう一度';
+    el.resTitleBtn.textContent = 'タイトルへ';
+    el.flashOverlay.classList.remove('boom');
+    clearShake();
+    scheduleNews();
+    syncControls();
+    resetHudCache();
+    updateHUD();
+
+    setOverlayVisible(el.titleOverlay, false);
+    setOverlayVisible(el.multiOverlay, false);
+    setOverlayVisible(el.resultOverlay, false);
+    setControlsActive(true);
+  }
+
+  function endGame(bankrupt, alreadyPlayedStopLoss = false) {
+    if (state.mode !== 'playing' || state.gameType !== 'solo') return;
+    blurActiveElement();
+    state.mode = 'result';
+    state.resultReadyAt = performance.now() + RESULT_RETRY_GUARD_MS;
+    state.activeNews = null;
+    state.newsDrift = 0;
+    state.newsShockTimer = 0;
+    el.newsWrap.classList.remove('show');
+    el.dangerVignette.style.opacity = '0';
+    el.timerVal.classList.remove('urgent');
+    hudCache.dangerOpacity = '0';
+    hudCache.timerUrgent = false;
+    setControlsActive(false);
+
+    const finalScore = Math.max(0, Math.round(state.balance));
+    const isBankrupt = bankrupt || finalScore < BANKRUPT_LIMIT;
+
+    if (isBankrupt) {
+      if (!alreadyPlayedStopLoss) SFX.bankrupt();
+    } else {
+      SFX.finish();
+    }
+
+    state.equityHistory.push(finalScore);
+    const roi = ((finalScore - INITIAL_CAPITAL) / INITIAL_CAPITAL) * 100;
+
+    // ランク判定
+    let rank = 'C', rankColor = '#94a3b8';
+    if (isBankrupt) {
+      rank = '破産'; rankColor = '#f43f5e';
+    } else if (finalScore >= 2_500_000) {
+      rank = 'S'; rankColor = '#fde047';
+    } else if (finalScore >= 1_500_000) {
+      rank = 'A'; rankColor = '#34d399';
+    } else if (finalScore >= 1_050_000) {
+      rank = 'B'; rankColor = '#38bdf8';
+    }
+
+    const prevBest = loadBest();
+    const isNewRecord = !isBankrupt && finalScore > INITIAL_CAPITAL && (prevBest === null || finalScore > prevBest);
+    if (isNewRecord) saveBest(finalScore);
+
+    el.recordPill.textContent = 'NEW RECORD';
+    el.recordPill.classList.toggle('hidden', !isNewRecord);
+    el.mpResultBoard.classList.add('hidden');
+    el.resWaitNote.classList.add('hidden');
+    el.resLobbyBtn.classList.add('hidden');
+    el.retryBtn.classList.remove('hidden');
+    el.retryBtn.textContent = 'もう一度';
+    el.resTitleBtn.textContent = 'タイトルへ';
+
+    el.resRank.textContent = rank;
+    el.resRank.style.color = rankColor;
+    el.resEquity.textContent = fmtYen(finalScore);
+    const roiStr = Math.abs(roi) < 0.05 ? '0.0' : roi.toFixed(1);
+    const roiSign = roi >= 0.05 ? '+' : '';
+    el.resRoi.textContent = `${roiSign}${roiStr}%`;
+    el.resRoi.className = `res-roi mono ${roi > 0 ? 'bull-txt' : roi < 0 ? 'bear-txt' : ''}`.trim();
+    el.resMeta.textContent = `取引 ${state.trades}回 / 最大利確 ${fmtYen(state.maxWin, state.maxWin > 0)}`;
+
+    setOverlayVisible(el.resultOverlay, true);
+    requestAnimationFrame(() => drawSparkline(state.equityHistory));
+  }
+
+  let lastTs = performance.now();
+  function mainLoop(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+    lastTs = now;
+
+    const serverDriven = state.gameType === 'multi' && (state.mode === 'countdown' || state.mode === 'playing');
+    if (!serverDriven) {
+      stepMarket(dt);
+    }
+    updateAutoScale(dt);
+
+    if (state.gameType === 'solo' && state.mode === 'playing') {
+      state.timeLeft -= dt;
+      const elapsed = GAME_DURATION - state.timeLeft;
+
+      // 残り10秒ハートビート
+      if (state.timeLeft <= 10 && state.timeLeft > 0) {
+        const sec = Math.ceil(state.timeLeft);
+        if (sec < state.lastTickSec) {
+          state.lastTickSec = sec;
+          SFX.tick();
+        }
+      }
+
+      stepNews(elapsed, dt);
+
+      // 資産推移サンプリング
+      state.equitySampleTimer += dt;
+      if (state.equitySampleTimer >= 0.4) {
+        state.equitySampleTimer = 0;
+        state.equityHistory.push(Math.max(0, Math.round(state.balance + getPnl())));
+      }
+
+      // 強制ロスカット判定
+      if (state.position && getLossRatio() >= 1) {
+        closePosition(false, true);
+      }
+
+      // タイムアップ
+      if (state.mode === 'playing' && state.timeLeft <= 0) {
+        state.timeLeft = 0;
+        if (state.position) closePosition(true, false);
+        updateHUD();
+        endGame(state.balance < BANKRUPT_LIMIT, false);
+      } else if (state.mode === 'playing') {
+        updateHUD();
+      }
+    }
+
+    drawChart(now, dt);
+    requestAnimationFrame(mainLoop);
+  }
+
+  // =========================================================
+  // イベント設定
+  // =========================================================
+  el.topHud.addEventListener('animationend', () => el.topHud.classList.remove('shake'));
+  el.flashOverlay.addEventListener('animationend', () => el.flashOverlay.classList.remove('boom'));
+
+  el.startBtn.addEventListener('click', startGame);
+  el.multiBtn.addEventListener('click', () => openMultiLobby());
+  el.mpBackTitleBtn.addEventListener('click', backToTitle);
+
+  el.createRoomBtn.addEventListener('click', () => {
+    SFX.init();
+    const name = (el.mpNameInput.value || '').trim() || loadSavedName();
+    el.mpNameInput.value = name;
+    savePlayerName(name);
+    createMultiRoom(name);
+  });
+
+  el.joinRoomBtn.addEventListener('click', () => {
+    SFX.init();
+    const name = (el.mpNameInput.value || '').trim() || loadSavedName();
+    const code = (el.mpCodeInput.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').trim();
+    if (!code) {
+      showMpError('ルームコードを入力してください');
+      return;
+    }
+    el.mpNameInput.value = name;
+    el.mpCodeInput.value = code;
+    savePlayerName(name);
+    joinMultiRoom(name, code);
+  });
+
+  el.mpCodeInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      el.joinRoomBtn.click();
+    }
+  });
+
+  el.mpCopyLinkBtn.addEventListener('click', () => {
+    if (!mp.roomCode) return;
+    const defaultLabel = isHttpOrigin() ? '招待リンクをコピー' : 'コードをコピー';
+    const text = isHttpOrigin()
+      ? `${window.location.origin}${window.location.pathname}?room=${mp.roomCode}`
+      : mp.roomCode;
+    const done = () => {
+      el.mpCopyLinkBtn.textContent = 'コピーしました！';
+      if (mp.copyTimer) clearTimeout(mp.copyTimer);
+      mp.copyTimer = setTimeout(() => { el.mpCopyLinkBtn.textContent = defaultLabel; }, 1800);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(() => showMpError(`共有テキスト: ${text}`));
+    } else {
+      showMpError(`共有テキスト: ${text}`);
+    }
+  });
+
+  window.addEventListener('beforeunload', () => {
+    if (mp.peer || mp.hostRoom) disconnectMulti(true, true);
+  });
+
+  el.mpStartMatchBtn.addEventListener('click', () => {
+    SFX.init();
+    mpSend({ type: 'start_match' });
+  });
+
+  el.mpLeaveRoomBtn.addEventListener('click', () => {
+    disconnectMulti(false);
+    exitMultiUiToLobby();
+  });
+
+  el.retryBtn.addEventListener('click', () => {
+    if (state.gameType === 'multi') {
+      SFX.init();
+      mpSend({ type: 'start_match' });
+    } else {
+      startGame();
+    }
+  });
+
+  el.resLobbyBtn.addEventListener('click', () => {
+    if (state.gameType === 'multi') {
+      mpSend({ type: 'return_lobby' });
+    }
+  });
+
+  el.resTitleBtn.addEventListener('click', backToTitle);
+
+  el.buyBtn.addEventListener('click', (e) => {
+    if (e.detail > 0) el.buyBtn.blur();
+    openPosition(1);
+  });
+  el.sellBtn.addEventListener('click', (e) => {
+    if (e.detail > 0) el.sellBtn.blur();
+    openPosition(-1);
+  });
+  el.closeBtn.addEventListener('click', (e) => {
+    if (e.detail > 0) el.closeBtn.blur();
+    closePosition(false, false);
+  });
+
+  el.levPills.querySelectorAll('.lev-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      if (e.detail > 0) btn.blur();
+      setLeverage(Number(btn.dataset.lev));
+    });
+  });
+
+  el.muteBtn.addEventListener('click', (e) => {
+    SFX.muted = !SFX.muted;
+    el.iconSoundOn.style.display = SFX.muted ? 'none' : 'block';
+    el.iconSoundOff.style.display = SFX.muted ? 'block' : 'none';
+    el.muteBtn.setAttribute('aria-pressed', String(SFX.muted));
+    el.muteBtn.setAttribute('aria-label', SFX.muted ? 'ミュート解除' : 'ミュート');
+    if (e.detail > 0) el.muteBtn.blur();
+    if (!SFX.muted) { SFX.init(); SFX.entry(); }
+  });
+
+  const LEV_CODES = {
+    Digit1: 1, Digit2: 10, Digit3: 50, Digit4: 100,
+    Numpad1: 1, Numpad2: 10, Numpad3: 50, Numpad4: 100,
+  };
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+    const isConfirmKey = e.code === 'Space' || (e.code === 'Enter' && !e.isComposing);
+    if (document.activeElement === el.muteBtn && isConfirmKey) return;
+
+    if (state.mode === 'title') {
+      if (isConfirmKey) {
+        e.preventDefault();
+        startGame();
+      }
+      return;
+    }
+
+    if (state.mode === 'result') {
+      if (isConfirmKey && state.gameType === 'solo') {
+        if (performance.now() < state.resultReadyAt) return;
+        e.preventDefault();
+        startGame();
+      }
+      return;
+    }
+
+    if (state.mode !== 'playing' || state.mpBankrupt) return;
+
+    if (!state.position) {
+      if (LEV_CODES[e.code]) {
+        e.preventDefault();
+        setLeverage(LEV_CODES[e.code]);
+      } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+        e.preventDefault();
+        openPosition(1);
+      } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+        e.preventDefault();
+        openPosition(-1);
+      } else if (isConfirmKey) {
+        e.preventDefault();
+      }
+    } else {
+      if (isConfirmKey) {
+        e.preventDefault();
+        closePosition(false, false);
+      }
+    }
+  });
+
+  // =========================================================
+  // 初期化（ページを開いた瞬間にライブ波形を開始）
+  // =========================================================
+  updateTitleBest();
+  ensureCanvasSize();
+  initWave();
+  updateHUD();
+
+  // 招待URL (?room=XXXX) で開かれた場合は自動でマルチプレイロビーを開く
+  try {
+    const inviteRoom = new URLSearchParams(window.location.search).get('room');
+    if (inviteRoom && inviteRoom.trim()) {
+      openMultiLobby(inviteRoom);
+    }
+  } catch {}
+
+  requestAnimationFrame(mainLoop);
+})();
+</script>
+</body>
+</html>
