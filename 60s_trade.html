@@ -6849,7 +6849,7 @@
         completed: new Set(),
         paused: false,
         freeMarket: false,
-        expectedAction: null, // null | 'buy' | 'sell' | 'close' | 'lev50' | 'free'
+        expectedAction: null, // null | 'buy' | 'sell' | 'close' | 'lev50' | 'next' | 'free'
         segment: null,        // { startPrice, endPrice, duration, elapsed, wobble, onArrive }
         accum: 0,
         autoTimer: null,
@@ -6865,6 +6865,7 @@
         el.closeBtn.classList.remove('tut-highlight', 'tut-dim');
         el.levPills.classList.remove('tut-highlight', 'tut-dim');
         el.levPills.querySelectorAll('.lev-btn').forEach(b => b.classList.remove('tut-highlight', 'tut-dim'));
+        el.tutNextBtn.classList.remove('tut-highlight');
       }
 
       function syncTutorialControls() {
@@ -6874,11 +6875,12 @@
         const act = tut.expectedAction;
         if (act === 'free') return;
 
-        if (act === null) {
+        if (act === null || act === 'next') {
           el.buyBtn.classList.add('tut-dim');
           el.sellBtn.classList.add('tut-dim');
           el.closeBtn.classList.add('tut-dim');
           el.levPills.classList.add('tut-dim');
+          if (act === 'next') el.tutNextBtn.classList.add('tut-highlight');
           return;
         }
         if (act === 'buy') {
@@ -7271,51 +7273,44 @@
         if (tut.step === 0 && tut.phase === '1_wait_close') {
           tut.phase = '1_done';
           tut.completed.add(0);
-          tut.expectedAction = null;
+          tut.expectedAction = 'next';
           updateTutorialHeader();
           setTutorialCard({
             title: '1. 利確成功！',
             body: '基本は「上がるとき買い → 決済」の繰り返しです。',
-            mission: 'CLEAR — 次のステップへ進みます…',
+            mission: 'CLEAR — 「次へ →」で次のステップへ進みましょう',
             missionDone: true,
           });
-          syncTutorialControls();
           clearTutTimers();
-          tut.autoTimer = setTimeout(() => {
-            if (state.mode === 'tutorial' && tut.step === 0) renderTutorialStep(1);
-          }, 1050);
+          syncTutorialControls();
         } else if (tut.step === 1 && tut.phase === '2_wait_close') {
           tut.phase = '2_done';
           tut.completed.add(1);
-          tut.expectedAction = null;
+          tut.expectedAction = 'next';
           updateTutorialHeader();
           setTutorialCard({
             title: '2. 空売り成功！',
             body: '上げでも下げでも、波の方向に合わせれば増やせます。',
-            mission: 'CLEAR — 次のステップへ進みます…',
+            mission: 'CLEAR — 「次へ →」で次のステップへ進みましょう',
             missionDone: true,
           });
-          syncTutorialControls();
           clearTutTimers();
-          tut.autoTimer = setTimeout(() => {
-            if (state.mode === 'tutorial' && tut.step === 1) renderTutorialStep(2);
-          }, 1050);
+          syncTutorialControls();
         } else if (tut.step === 2 && tut.phase === '3_wait_close') {
           tut.phase = '3_done';
           tut.completed.add(2);
-          tut.expectedAction = null;
+          tut.expectedAction = 'next';
           updateTutorialHeader();
           setTutorialCard({
             title: '3. ロスカット回避！',
             body: '早めの損切りが命綱です（残高 ¥1,000 未満で破産）。',
-            mission: isStopLoss ? 'CLEAR — LC の怖さを体感しました！次へ進みます…' : 'CLEAR — 大損害を防ぎました！次へ進みます…',
+            mission: isStopLoss
+              ? 'CLEAR — LC の怖さを体感しました！「次へ →」で進みましょう'
+              : 'CLEAR — 大損害を防ぎました！「次へ →」で進みましょう',
             missionDone: true,
           });
-          syncTutorialControls();
           clearTutTimers();
-          tut.autoTimer = setTimeout(() => {
-            if (state.mode === 'tutorial' && tut.step === 2) renderTutorialStep(3);
-          }, 1250);
+          syncTutorialControls();
         } else if (tut.step === 3 && tut.phase === '4_wait_escape') {
           tut.phase = '4_news_hit';
           tut.expectedAction = null;
@@ -7349,21 +7344,18 @@
         } else if (tut.step === 3 && tut.phase === '4_wait_close') {
           tut.phase = '4_done';
           tut.completed.add(3);
-          tut.expectedAction = null;
+          tut.expectedAction = 'next';
           hideNews();
           el.tutPanel.classList.remove('with-news');
           updateTutorialHeader();
           setTutorialCard({
             title: '4. ニュース攻略成功！',
             body: '予告で逃げ、発表を見て飛び乗るのが勝ちパターンです。',
-            mission: 'CLEAR — 最後のまとめへ進みます…',
+            mission: 'CLEAR — 「次へ →」で最後のまとめへ進みましょう',
             missionDone: true,
           });
-          syncTutorialControls();
           clearTutTimers();
-          tut.autoTimer = setTimeout(() => {
-            if (state.mode === 'tutorial' && tut.step === 3) renderTutorialStep(4);
-          }, 1150);
+          syncTutorialControls();
         }
       }
 
