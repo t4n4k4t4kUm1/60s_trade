@@ -2742,10 +2742,28 @@
         font-size: 10.5px;
       }
     }
+
+    /* iOS Safari 18+ ネイティブ触覚フィードバック用（不可視・フォーカス不可・クリック透過） */
+    .haptic-proxy {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: -1;
+    }
   </style>
 </head>
 
 <body>
+
+  <div class="haptic-proxy" aria-hidden="true">
+    <input type="checkbox" id="hapticSwitch" switch tabindex="-1" />
+    <label for="hapticSwitch" id="hapticLabel"></label>
+  </div>
 
   <!-- 全画面ライブチャート -->
   <canvas id="chartCanvas"></canvas>
@@ -3169,21 +3187,66 @@
 
       const Haptics = {
         enabled: audioPrefs.vibeOn,
-        vibrate(pattern) {
+        _iosTimers: [],
+        _hasNativeVibrate() {
+          try {
+            return !!(navigator && typeof navigator.vibrate === 'function');
+          } catch {
+            return false;
+          }
+        },
+        _isIosOrTouchFallback() {
+          try {
+            const ua = (navigator && navigator.userAgent) || '';
+            const plat = (navigator && navigator.platform) || '';
+            const maxTouch = (navigator && navigator.maxTouchPoints) || 0;
+            if (/iPhone|iPad|iPod/i.test(ua) || (plat === 'MacIntel' && maxTouch > 1)) return true;
+            return !!(window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches);
+          } catch {
+            return false;
+          }
+        },
+        _clearIosTimers() {
+          while (this._iosTimers.length) clearTimeout(this._iosTimers.pop());
+        },
+        _pulseIos(pulses = 1, gapMs = 70) {
+          const label = el && el.hapticLabel;
+          if (!label || typeof label.click !== 'function') return;
+          this._clearIosTimers();
+          try { label.click(); } catch { }
+          for (let i = 1; i < pulses; i++) {
+            const h = setTimeout(() => {
+              if (!this.enabled) return;
+              try { label.click(); } catch { }
+            }, i * gapMs);
+            this._iosTimers.push(h);
+          }
+        },
+        stop() {
+          this._clearIosTimers();
+          if (this._hasNativeVibrate()) {
+            try { navigator.vibrate(0); } catch { }
+          }
+        },
+        vibrate(pattern, iosPulses = 1) {
           if (!this.enabled) return;
           try {
-            if (navigator && typeof navigator.vibrate === 'function') {
+            if (this._hasNativeVibrate()) {
               navigator.vibrate(pattern);
+            } else if (this._isIosOrTouchFallback()) {
+              this._pulseIos(iosPulses);
             }
           } catch { }
         },
-        entry() { this.vibrate(15); },
-        profit(ratio) { this.vibrate(ratio >= 0.2 ? [18, 30, 32] : 18); },
-        loss() { this.vibrate(32); },
-        stopLoss() { this.vibrate([85, 40, 115]); },
-        newsHit() { this.vibrate([22, 18, 22]); },
-        reaction() { this.vibrate(10); },
-        finish() { this.vibrate([22, 28, 22]); },
+        tap() { this.vibrate(35, 1); },
+        entry() { this.vibrate(45, 1); },
+        profit(ratio) { this.vibrate(ratio >= 0.2 ? [55, 40, 85] : 50, ratio >= 0.2 ? 2 : 1); },
+        loss() { this.vibrate(75, 2); },
+        stopLoss() { this.vibrate([130, 50, 190], 3); },
+        newsHit() { this.vibrate([50, 35, 70], 2); },
+        reaction() { this.vibrate(35, 1); },
+        finish() { this.vibrate([55, 40, 85], 2); },
+        test() { this.vibrate([45, 35, 65], 2); },
       };
 
       const SFX = {
@@ -3483,6 +3546,8 @@
         retryBtn: document.getElementById('retryBtn'),
         resLobbyBtn: document.getElementById('resLobbyBtn'),
         resTitleBtn: document.getElementById('resTitleBtn'),
+        hapticSwitch: document.getElementById('hapticSwitch'),
+        hapticLabel: document.getElementById('hapticLabel'),
       };
 
       const ctx = el.canvas.getContext('2d', { alpha: false }) || el.canvas.getContext('2d');
@@ -4462,6 +4527,7 @@
         if ((state.mode !== 'playing' && state.mode !== 'tutorial') || state.position || state.mpBankrupt) return;
         if (state.mode === 'tutorial' && !isTutorialActionAllowed('lev', lev)) return;
         SFX.init();
+        Haptics.tap();
         state.leverage = lev;
         syncLevButtons(lev);
         if (state.gameType === 'multi') {
@@ -4478,6 +4544,7 @@
         if (state.gameType === 'multi') {
           if (performance.now() < state.mpOrderPendingUntil) return;
           state.mpOrderPendingUntil = performance.now() + 500;
+          Haptics.entry();
           mpSend({ type: 'open_pos', side });
           return;
         }
@@ -4526,6 +4593,7 @@
           if (!isAuto && !isStopLoss) {
             if (performance.now() < state.mpOrderPendingUntil) return;
             state.mpOrderPendingUntil = performance.now() + 500;
+            Haptics.tap();
             mpSend({ type: 'close_pos' });
           }
           return;
@@ -7051,7 +7119,6 @@
             if (msg.position.lev >= 100) state.matchMetrics.lev100Count++;
             addTradeMarker(msg.position.entryTick, msg.position.entry, msg.position.side > 0 ? 'buy' : 'sell');
             SFX.entry();
-            Haptics.entry();
             syncControls();
             updateHUD();
             break;
@@ -8338,7 +8405,9 @@
           e.target &&
           !el.audioPanel.contains(e.target) &&
           !el.audioBtn.contains(e.target) &&
-          !el.muteBtn.contains(e.target)) {
+          !el.muteBtn.contains(e.target) &&
+          !el.hapticLabel.contains(e.target) &&
+          !el.hapticSwitch.contains(e.target)) {
           closeAudioPanel();
         }
       });
@@ -8364,10 +8433,13 @@
           SFX.entry();
         }
       });
+      el.hapticSwitch.addEventListener('click', (e) => e.stopPropagation());
+      el.hapticLabel.addEventListener('click', (e) => e.stopPropagation());
       el.vibeToggle.addEventListener('click', (e) => {
         if (e.detail > 0) el.vibeToggle.blur();
         Haptics.enabled = !Haptics.enabled;
-        if (Haptics.enabled) Haptics.entry();
+        if (Haptics.enabled) Haptics.test();
+        else Haptics.stop();
         saveAudioPrefs();
         syncAudioUi();
       });
