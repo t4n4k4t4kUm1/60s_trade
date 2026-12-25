@@ -77,15 +77,19 @@
     background: radial-gradient(circle at 50% 48%, transparent 55%, rgba(0, 0, 0, 0.58) 100%);
   }
 
-  /* ロスカット接近時の赤ビネット */
+  /* ロスカット接近時の赤ビネット（軽量グラデーション＋非表示時は合成対象外） */
   .danger-vignette {
     position: fixed;
     inset: 0;
     pointer-events: none;
     z-index: 2;
     opacity: 0;
-    box-shadow: inset 0 0 120px rgba(244, 63, 94, 0.85);
-    transition: opacity 0.15s linear;
+    visibility: hidden;
+    background: radial-gradient(circle at 50% 50%, transparent 46%, rgba(244, 63, 94, 0.78) 100%);
+    transition: opacity 0.15s linear, visibility 0.15s linear;
+  }
+  .danger-vignette.active {
+    visibility: visible;
   }
 
   /* ロスカット発動時の赤フラッシュ */
@@ -96,8 +100,10 @@
     z-index: 30;
     background: rgba(244, 63, 94, 0.48);
     opacity: 0;
+    visibility: hidden;
   }
   .flash-overlay.boom {
+    visibility: visible;
     animation: red-flash 0.45s ease-out forwards;
   }
   @keyframes red-flash {
@@ -191,14 +197,13 @@
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(15, 23, 42, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(15, 23, 42, 0.72);
     color: rgba(241, 245, 249, 0.78);
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    backdrop-filter: blur(8px);
     transition: background 0.15s, color 0.15s, transform 0.1s;
   }
   .mute-btn:hover {
@@ -217,10 +222,12 @@
     z-index: 24;
     pointer-events: none;
     opacity: 0;
-    transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    visibility: hidden;
+    transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.25s ease;
   }
   .news-wrap.show {
     opacity: 1;
+    visibility: visible;
     transform: translateX(-50%) translateY(0);
   }
 
@@ -234,12 +241,11 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    backdrop-filter: blur(12px);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
   }
   .news-pill.warn {
-    background: rgba(245, 158, 11, 0.18);
-    border: 1px solid rgba(245, 158, 11, 0.75);
+    background: rgba(30, 22, 8, 0.9);
+    border: 1px solid rgba(245, 158, 11, 0.78);
     color: #fde68a;
     animation: warn-pulse 0.45s infinite ease-in-out;
   }
@@ -248,16 +254,16 @@
     50% { box-shadow: 0 0 26px rgba(245, 158, 11, 0.65); }
   }
   .news-pill.bull {
-    background: rgba(16, 185, 129, 0.2);
+    background: rgba(6, 36, 26, 0.9);
     border: 1px solid rgba(52, 211, 153, 0.85);
     color: #ecfdf5;
-    box-shadow: 0 0 28px rgba(16, 185, 129, 0.35);
+    box-shadow: 0 0 24px rgba(16, 185, 129, 0.32);
   }
   .news-pill.bear {
-    background: rgba(244, 63, 94, 0.22);
+    background: rgba(42, 10, 20, 0.9);
     border: 1px solid rgba(251, 113, 133, 0.85);
     color: #fff1f2;
-    box-shadow: 0 0 28px rgba(244, 63, 94, 0.38);
+    box-shadow: 0 0 24px rgba(244, 63, 94, 0.34);
   }
 
   /* ===== 下部コントロール（フローティング） ===== */
@@ -288,9 +294,8 @@
     gap: 4px;
     padding: 4px;
     border-radius: 999px;
-    background: rgba(15, 23, 42, 0.68);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    backdrop-filter: blur(12px);
+    background: rgba(15, 23, 42, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.1);
     transition: opacity 0.18s ease, transform 0.18s ease;
   }
   .lev-pills.hidden {
@@ -347,7 +352,6 @@
     align-items: center;
     justify-content: center;
     gap: 2px;
-    backdrop-filter: blur(10px);
     transition: transform 0.08s ease, filter 0.12s ease, box-shadow 0.15s ease;
   }
   .trade-btn:active {
@@ -416,9 +420,8 @@
     justify-content: center;
     overflow-y: auto;
     padding: max(20px, env(safe-area-inset-top)) 24px max(20px, env(safe-area-inset-bottom));
-    background: rgba(6, 8, 13, 0.55);
-    backdrop-filter: blur(6px);
-    transition: opacity 0.25s ease, visibility 0.25s ease;
+    background: rgba(6, 8, 13, 0.72);
+    transition: opacity 0.2s ease, visibility 0.2s ease;
   }
   .screen-overlay.hidden {
     opacity: 0;
@@ -437,7 +440,7 @@
     flex-direction: column;
     align-items: center;
     text-align: center;
-    gap: 18px;
+    gap: 16px;
   }
 
   .title-logo {
@@ -449,7 +452,6 @@
     background: linear-gradient(180deg, #ffffff 20%, #94a3b8 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 6px 24px rgba(0, 0, 0, 0.7));
   }
 
   .title-sub {
@@ -483,12 +485,12 @@
     font-weight: 900;
     letter-spacing: 0.08em;
     cursor: pointer;
-    box-shadow: 0 0 32px rgba(248, 250, 252, 0.28), 0 10px 24px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 0 20px rgba(248, 250, 252, 0.2), 0 8px 18px rgba(0, 0, 0, 0.45);
     transition: transform 0.1s ease, box-shadow 0.15s ease;
   }
   .cta-btn:hover {
     transform: translateY(-1px);
-    box-shadow: 0 0 42px rgba(248, 250, 252, 0.42), 0 12px 28px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 0 28px rgba(248, 250, 252, 0.32), 0 10px 22px rgba(0, 0, 0, 0.5);
   }
   .cta-btn:active {
     transform: scale(0.96);
@@ -567,20 +569,19 @@
   .cta-btn-secondary {
     width: 100%;
     max-width: 260px;
-    padding: 13px 24px;
-    border: 1px solid rgba(148, 163, 184, 0.36);
+    padding: 12px 18px;
+    border: 1px solid rgba(148, 163, 184, 0.34);
     border-radius: 999px;
-    background: rgba(15, 23, 42, 0.72);
+    background: rgba(15, 23, 42, 0.88);
     color: #e2e8f0;
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 800;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.04em;
     cursor: pointer;
-    backdrop-filter: blur(10px);
     transition: background 0.15s, border-color 0.15s, transform 0.1s;
   }
   .cta-btn-secondary:hover {
-    background: rgba(30, 41, 59, 0.88);
+    background: rgba(30, 41, 59, 0.96);
     border-color: rgba(248, 250, 252, 0.55);
     color: #fff;
   }
@@ -596,11 +597,20 @@
     font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.04em;
-    padding: 6px 14px;
+    padding: 6px 12px;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     transition: color 0.15s;
   }
   .text-link-btn:hover { color: #f8fafc; }
+  .ui-ico {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    display: inline-block;
+  }
 
   /* ロビーカード */
   .mp-card {
@@ -609,9 +619,8 @@
     margin: auto;
     padding: 24px 22px;
     border-radius: 22px;
-    background: rgba(15, 23, 42, 0.82);
+    background: rgba(15, 23, 42, 0.94);
     border: 1px solid rgba(148, 163, 184, 0.22);
-    backdrop-filter: blur(14px);
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
     display: flex;
     flex-direction: column;
@@ -818,9 +827,8 @@
     width: min(215px, 46vw);
     padding: 8px 10px;
     border-radius: 14px;
-    background: rgba(6, 8, 13, 0.56);
-    border: 1px solid rgba(148, 163, 184, 0.16);
-    backdrop-filter: blur(8px);
+    background: rgba(6, 8, 13, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.18);
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -892,18 +900,25 @@
     pointer-events: none;
     padding: 6px 12px;
     border-radius: 999px;
-    background: rgba(244, 63, 94, 0.22);
+    background: rgba(30, 14, 24, 0.9);
     border: 1px solid rgba(251, 113, 133, 0.65);
     color: #ffe4e6;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 800;
-    backdrop-filter: blur(8px);
+    letter-spacing: 0.03em;
     opacity: 0;
+    visibility: hidden;
     transform: translateY(-6px);
-    transition: opacity 0.2s ease, transform 0.2s ease;
+    transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
+  }
+  .mp-feed.bull {
+    background: rgba(8, 34, 26, 0.9);
+    border-color: rgba(52, 211, 153, 0.68);
+    color: #d1fae5;
   }
   .mp-feed.show {
     opacity: 1;
+    visibility: visible;
     transform: translateY(0);
   }
 
@@ -917,13 +932,12 @@
     pointer-events: none;
     padding: 10px 20px;
     border-radius: 999px;
-    background: rgba(15, 23, 42, 0.8);
+    background: rgba(15, 23, 42, 0.9);
     border: 1px solid rgba(244, 63, 94, 0.55);
     color: #fecdd3;
     font-size: 13px;
     font-weight: 800;
     white-space: nowrap;
-    backdrop-filter: blur(10px);
   }
   .spectator-bar.hidden { display: none; }
 
@@ -1024,10 +1038,9 @@
     overflow-y: auto;
     padding: 15px 17px 14px;
     border-radius: 18px;
-    background: rgba(15, 23, 42, 0.88);
+    background: rgba(15, 23, 42, 0.94);
     border: 1px solid rgba(56, 189, 248, 0.42);
-    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.68), 0 0 24px rgba(56, 189, 248, 0.14);
-    backdrop-filter: blur(14px);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.68);
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -1203,23 +1216,22 @@
     50% { box-shadow: 0 0 0 10px rgba(56, 189, 248, 0); }
   }
 
-  /* ===== オーディオ＆振動設定ポップオーバー ===== */
+  /* ===== オーディオ＆振動設定ポップオーバー（引き算・軽量化） ===== */
   .audio-panel {
     position: fixed;
     top: max(62px, calc(env(safe-area-inset-top) + 46px));
     right: max(16px, env(safe-area-inset-right));
     z-index: 28;
-    width: 248px;
-    padding: 14px 15px;
-    border-radius: 16px;
-    background: rgba(15, 23, 42, 0.94);
-    border: 1px solid rgba(148, 163, 184, 0.28);
-    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72);
-    backdrop-filter: blur(14px);
+    width: 214px;
+    padding: 13px 14px;
+    border-radius: 14px;
+    background: rgba(15, 23, 42, 0.96);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.72);
     display: flex;
     flex-direction: column;
-    gap: 11px;
-    transition: opacity 0.16s ease, visibility 0.16s ease, transform 0.16s ease;
+    gap: 10px;
+    transition: opacity 0.15s ease, visibility 0.15s ease, transform 0.15s ease;
   }
   .audio-panel.hidden {
     opacity: 0;
@@ -1228,27 +1240,18 @@
     transform: translateY(-6px);
   }
   .audio-panel.hidden * { pointer-events: none; }
-  .audio-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    color: #94a3b8;
-  }
   .audio-row {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 4px;
   }
   .audio-row-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 700;
-    color: #e2e8f0;
+    color: #cbd5e1;
   }
   .audio-range {
     width: 100%;
@@ -1258,11 +1261,11 @@
   }
   .toggle-pill {
     border: 1px solid rgba(148, 163, 184, 0.35);
-    background: rgba(30, 41, 59, 0.75);
+    background: rgba(30, 41, 59, 0.8);
     color: #94a3b8;
     font-size: 10px;
     font-weight: 900;
-    padding: 3px 10px;
+    padding: 2px 9px;
     border-radius: 999px;
     cursor: pointer;
     transition: all 0.12s;
@@ -1274,47 +1277,78 @@
   }
 
   /* ===== タイトル画面サブ行 & デイリーボタン ===== */
+  .title-sub-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
   .cta-btn-daily {
     width: 100%;
-    max-width: 260px;
-    padding: 12px 20px;
-    border: 1px solid rgba(251, 191, 36, 0.55);
-    border-radius: 999px;
-    background: linear-gradient(180deg, rgba(245, 158, 11, 0.22), rgba(217, 119, 6, 0.16));
+    padding: 10px 10px;
+    border: 1px solid rgba(251, 191, 36, 0.5);
+    border-radius: 14px;
+    background: rgba(32, 24, 10, 0.86);
     color: #fef3c7;
-    font-size: 15px;
+    font-size: 13px;
     font-weight: 800;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.03em;
     cursor: pointer;
-    backdrop-filter: blur(10px);
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 1px;
+    justify-content: center;
+    gap: 2px;
     transition: background 0.15s, border-color 0.15s, transform 0.1s;
   }
-  .cta-btn-daily:hover {
-    background: linear-gradient(180deg, rgba(245, 158, 11, 0.34), rgba(217, 119, 6, 0.24));
-    border-color: rgba(253, 224, 71, 0.85);
+  .cta-btn-daily:hover:not(:disabled) {
+    background: rgba(48, 34, 12, 0.94);
+    border-color: rgba(253, 224, 71, 0.82);
     color: #fff;
   }
-  .cta-btn-daily:active { transform: scale(0.97); }
+  .cta-btn-daily:active:not(:disabled) { transform: scale(0.97); }
+  .cta-btn-daily:disabled {
+    opacity: 0.62;
+    cursor: default;
+    border-color: rgba(148, 163, 184, 0.26);
+    background: rgba(15, 23, 42, 0.72);
+    color: #cbd5e1;
+  }
+  .title-sub-grid .cta-btn-secondary {
+    max-width: none;
+    border-radius: 14px;
+    padding: 10px 10px;
+    font-size: 13px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
   .daily-sub {
     font-size: 10px;
     font-weight: 700;
-    color: rgba(253, 230, 138, 0.85);
-    letter-spacing: 0.04em;
+    color: rgba(253, 230, 138, 0.78);
+    letter-spacing: 0.02em;
+  }
+  .cta-btn-daily:disabled .daily-sub {
+    color: #94a3b8;
+  }
+  .multi-sub {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
   }
   .title-links {
     display: flex;
     align-items: center;
     justify-content: center;
     flex-wrap: wrap;
-    gap: 4px 10px;
+    gap: 4px 12px;
     margin-top: 2px;
   }
 
-  /* ===== QRコード & リアクション ===== */
+  /* ===== QRコード & ミニマル・リアクション ===== */
   .mp-room-btns {
     display: flex;
     gap: 6px;
@@ -1324,16 +1358,16 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     padding: 12px;
     border-radius: 14px;
-    background: rgba(6, 8, 13, 0.72);
+    background: rgba(6, 8, 13, 0.78);
     border: 1px solid rgba(148, 163, 184, 0.22);
   }
   .mp-qr-box.hidden { display: none; }
   #mpQrCanvas {
-    width: 168px;
-    height: 168px;
+    width: 160px;
+    height: 160px;
     border-radius: 10px;
     background: #ffffff;
     display: block;
@@ -1342,39 +1376,45 @@
   .mp-qr-caption {
     font-size: 10px;
     color: var(--muted);
-    word-break: break-all;
-    text-align: center;
+    letter-spacing: 0.04em;
   }
 
   .reaction-bar {
+    pointer-events: auto;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    padding: 5px 8px;
+    gap: 5px;
+    padding: 4px 6px;
     border-radius: 999px;
-    background: rgba(15, 23, 42, 0.76);
+    background: rgba(15, 23, 42, 0.88);
     border: 1px solid rgba(148, 163, 184, 0.24);
-    backdrop-filter: blur(10px);
   }
   .reaction-bar.hidden { display: none; }
   .react-btn {
     pointer-events: auto;
-    border: none;
-    background: rgba(30, 41, 59, 0.65);
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    font-size: 17px;
-    line-height: 1;
-    display: flex;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    background: rgba(30, 41, 59, 0.72);
+    color: #e2e8f0;
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 999px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: transform 0.1s ease, background 0.12s ease;
+    transition: transform 0.1s ease, background 0.12s ease, border-color 0.12s ease;
   }
-  .react-btn:hover { background: rgba(51, 65, 85, 0.9); transform: scale(1.12); }
-  .react-btn:active { transform: scale(0.9); }
+  .react-btn:hover { background: rgba(51, 65, 85, 0.94); color: #fff; transform: translateY(-1px); }
+  .react-btn:active { transform: scale(0.93); }
+  .react-btn[data-react="PUMP"] { border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+  .react-btn[data-react="RIP"] { border-color: rgba(244, 63, 94, 0.45); color: #fda4af; }
+  .react-btn[data-react="HYPE"] { border-color: rgba(245, 158, 11, 0.45); color: #fde68a; }
+  .react-btn[data-react="GG"] { border-color: rgba(56, 189, 248, 0.45); color: #7dd3fc; }
 
   .spectator-wrap {
     position: fixed;
@@ -1403,28 +1443,41 @@
   }
   .reaction-float {
     position: absolute;
-    bottom: 110px;
+    bottom: 108px;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
     padding: 5px 11px;
     border-radius: 999px;
-    background: rgba(15, 23, 42, 0.82);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    backdrop-filter: blur(8px);
-    font-size: 12px;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    font-size: 11px;
     font-weight: 800;
-    color: #f8fafc;
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
-    animation: react-rise 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    color: #e2e8f0;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+    animation: react-rise 2.0s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     white-space: nowrap;
   }
-  .reaction-float .re-emoji { font-size: 18px; line-height: 1; }
+  .reaction-float .re-tag {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: #f8fafc;
+  }
+  .reaction-float.t-PUMP { border-color: rgba(16, 185, 129, 0.65); }
+  .reaction-float.t-PUMP .re-tag { color: #34d399; }
+  .reaction-float.t-RIP { border-color: rgba(244, 63, 94, 0.65); }
+  .reaction-float.t-RIP .re-tag { color: #fb7185; }
+  .reaction-float.t-HYPE { border-color: rgba(245, 158, 11, 0.65); }
+  .reaction-float.t-HYPE .re-tag { color: #fde68a; }
+  .reaction-float.t-GG { border-color: rgba(56, 189, 248, 0.65); }
+  .reaction-float.t-GG .re-tag { color: #38bdf8; }
   @keyframes react-rise {
-    0% { opacity: 0; transform: translate(-50%, 14px) scale(0.75); }
-    15% { opacity: 1; transform: translate(-50%, 0) scale(1.06); }
-    80% { opacity: 0.95; transform: translate(-50%, -120px) scale(1); }
-    100% { opacity: 0; transform: translate(-50%, -165px) scale(0.92); }
+    0% { opacity: 0; transform: translate(-50%, 14px) scale(0.8); }
+    15% { opacity: 1; transform: translate(-50%, 0) scale(1.04); }
+    80% { opacity: 0.95; transform: translate(-50%, -115px) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -155px) scale(0.94); }
   }
 
   /* ===== リアルタイム順位変動表示 ===== */
@@ -1450,57 +1503,39 @@
     box-shadow: inset 2px 0 0 #f43f5e;
   }
 
-  /* ===== プレイ称号 & リザルトシェア ===== */
-  .res-title-box {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    padding: 6px 14px;
-    border-radius: 12px;
-    background: rgba(15, 23, 42, 0.72);
-    border: 1px solid rgba(148, 163, 184, 0.24);
-  }
-  .res-title-box.hidden { display: none; }
-  .res-title-name {
-    font-size: 14px;
-    font-weight: 900;
+  /* ===== プレイ称号（スリム1行） & リザルトシェア ===== */
+  .res-title-tag {
+    font-size: 13px;
+    font-weight: 800;
     color: #fde68a;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
+    margin-top: -6px;
   }
-  .res-title-desc {
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--muted);
-  }
+  .res-title-tag.hidden { display: none; }
 
   .share-row {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    width: 100%;
-    max-width: 280px;
+    gap: 10px;
   }
   .share-btn {
-    flex: 1;
-    padding: 9px 12px;
+    padding: 7px 14px;
     border-radius: 999px;
-    border: 1px solid rgba(148, 163, 184, 0.34);
-    background: rgba(15, 23, 42, 0.78);
-    color: #e2e8f0;
-    font-size: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(15, 23, 42, 0.84);
+    color: #cbd5e1;
+    font-size: 11px;
     font-weight: 800;
     cursor: pointer;
-    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
     white-space: nowrap;
   }
-  .share-btn:hover { background: rgba(30, 41, 59, 0.92); border-color: rgba(248, 250, 252, 0.55); color: #fff; }
+  .share-btn:hover { background: rgba(30, 41, 59, 0.96); border-color: rgba(248, 250, 252, 0.5); color: #fff; }
   .share-btn:active { transform: scale(0.96); }
-  .share-btn.x-btn {
-    border-color: rgba(56, 189, 248, 0.45);
-    color: #bae6fd;
-  }
 
   /* ===== 戦績・履歴モーダル ===== */
   .stats-grid {
@@ -1658,7 +1693,7 @@
 
   <!-- ニュース速報（発生時のみ表示） -->
   <div class="news-wrap" id="newsWrap">
-    <div class="news-pill" id="newsPill">⚡ 速報</div>
+    <div class="news-pill" id="newsPill">BREAKING / 速報</div>
   </div>
 
   <!-- マルチプレイ LIVE ランキング & イベント通知 & 観戦バー & リアクション -->
@@ -1667,11 +1702,11 @@
   <div class="reaction-layer" id="reactionLayer" aria-hidden="true"></div>
   <div class="spectator-wrap hidden" id="spectatorBar" aria-hidden="true">
     <div class="reaction-bar" data-reaction-bar>
-      <button type="button" class="react-btn" data-emoji="🔥" aria-label="リアクション 炎">🔥</button>
-      <button type="button" class="react-btn" data-emoji="👏" aria-label="リアクション 拍手">👏</button>
-      <button type="button" class="react-btn" data-emoji="😱" aria-label="リアクション 驚き">😱</button>
-      <button type="button" class="react-btn" data-emoji="💀" aria-label="リアクション 破産">💀</button>
-      <button type="button" class="react-btn" data-emoji="🚀" aria-label="リアクション 急騰">🚀</button>
+      <button type="button" class="react-btn" data-react="NICE" aria-label="リアクション NICE">NICE</button>
+      <button type="button" class="react-btn" data-react="PUMP" aria-label="リアクション PUMP">PUMP</button>
+      <button type="button" class="react-btn" data-react="HYPE" aria-label="リアクション HYPE">HYPE</button>
+      <button type="button" class="react-btn" data-react="RIP" aria-label="リアクション RIP">RIP</button>
+      <button type="button" class="react-btn" data-react="GG" aria-label="リアクション GG">GG</button>
     </div>
     <div class="spectator-bar">破産 — 試合終了まで観戦中…</div>
   </div>
@@ -1774,29 +1809,25 @@
     </div>
   </div>
 
-  <!-- オーディオ＆振動設定ポップオーバー -->
+  <!-- オーディオ＆振動設定ポップオーバー（スリム構成） -->
   <div class="audio-panel hidden" id="audioPanel" aria-hidden="true" inert>
-    <div class="audio-head">
-      <span>SOUND &amp; HAPTICS</span>
-      <button type="button" class="tut-close-btn" id="audioCloseBtn">閉じる</button>
-    </div>
     <div class="audio-row">
       <div class="audio-row-top">
-        <span>BGM（控えめシンセ）</span>
-        <button type="button" class="toggle-pill on" id="bgmToggle" aria-pressed="true">ON</button>
+        <span>BGM</span>
+        <span class="mono" id="bgmVolVal">35%</span>
       </div>
       <input type="range" class="audio-range" id="bgmVolRange" min="0" max="100" value="35" aria-label="BGM音量" />
     </div>
     <div class="audio-row">
       <div class="audio-row-top">
         <span>効果音 (SFX)</span>
-        <span class="mono" id="sfxVolVal" style="font-size:11px;color:#94a3b8;">80%</span>
+        <span class="mono" id="sfxVolVal">80%</span>
       </div>
       <input type="range" class="audio-range" id="sfxVolRange" min="0" max="100" value="80" aria-label="効果音音量" />
     </div>
     <div class="audio-row">
       <div class="audio-row-top">
-        <span>スマホ振動 (Haptics)</span>
+        <span>振動 (Haptics)</span>
         <button type="button" class="toggle-pill on" id="vibeToggle" aria-pressed="true">ON</button>
       </div>
     </div>
@@ -1812,14 +1843,25 @@
       </div>
       <div class="cta-group">
         <button type="button" class="cta-btn" id="startBtn">ソロプレイ</button>
-        <button type="button" class="cta-btn-daily" id="dailyBtn">
-          <span>📅 デイリーチャレンジ</span>
-          <span class="daily-sub mono" id="dailySub">本日の固定相場</span>
-        </button>
-        <button type="button" class="cta-btn-secondary" id="multiBtn">マルチプレイ</button>
+        <div class="title-sub-grid">
+          <button type="button" class="cta-btn-daily" id="dailyBtn">
+            <span>デイリー</span>
+            <span class="daily-sub mono" id="dailySub">1日1回</span>
+          </button>
+          <button type="button" class="cta-btn-secondary" id="multiBtn">
+            <span>マルチプレイ</span>
+            <span class="multi-sub mono">MAX 8P</span>
+          </button>
+        </div>
         <div class="title-links">
-          <button type="button" class="text-link-btn" id="tutorialBtn">？ 遊び方</button>
-          <button type="button" class="text-link-btn" id="statsBtn">📊 戦績・履歴</button>
+          <button type="button" class="text-link-btn" id="tutorialBtn">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <span>遊び方</span>
+          </button>
+          <button type="button" class="text-link-btn" id="statsBtn">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            <span>戦績</span>
+          </button>
         </div>
       </div>
     </div>
@@ -1831,7 +1873,7 @@
       <h2 class="mp-title">STATS &amp; HISTORY</h2>
       <div class="stats-grid" id="statsGrid"></div>
       <div class="mp-player-header">
-        <span>直近の履歴（最大10件）</span>
+        <span>直近の履歴</span>
         <span class="mono" id="statsDailyLabel"></span>
       </div>
       <ul class="stats-history" id="statsHistoryList"></ul>
@@ -1886,8 +1928,8 @@
         </div>
 
         <div class="mp-qr-box hidden" id="mpQrBox">
-          <canvas id="mpQrCanvas" width="168" height="168" aria-label="招待QRコード"></canvas>
-          <div class="mp-qr-caption mono" id="mpQrCaption"></div>
+          <canvas id="mpQrCanvas" width="160" height="160" aria-label="招待QRコード"></canvas>
+          <div class="mp-qr-caption">カメラで読み取って参加</div>
         </div>
 
         <div class="mp-player-header">
@@ -1895,16 +1937,6 @@
           <span class="mono" id="mpPlayerCount">0 / 8</span>
         </div>
         <ul class="mp-player-list" id="mpPlayerList"></ul>
-
-        <div style="display:flex;justify-content:center;">
-          <div class="reaction-bar" data-reaction-bar>
-            <button type="button" class="react-btn" data-emoji="🔥" aria-label="リアクション 炎">🔥</button>
-            <button type="button" class="react-btn" data-emoji="👏" aria-label="リアクション 拍手">👏</button>
-            <button type="button" class="react-btn" data-emoji="😱" aria-label="リアクション 驚き">😱</button>
-            <button type="button" class="react-btn" data-emoji="💀" aria-label="リアクション 破産">💀</button>
-            <button type="button" class="react-btn" data-emoji="🚀" aria-label="リアクション 急騰">🚀</button>
-          </div>
-        </div>
 
         <p class="mp-hint" id="mpWaitHint">ホストの開始を待っています…</p>
 
@@ -1919,10 +1951,7 @@
     <div class="center-stack">
       <span class="record-pill hidden" id="recordPill">NEW RECORD</span>
       <div class="rank-badge mono" id="resRank">A</div>
-      <div class="res-title-box hidden" id="resTitleBox">
-        <div class="res-title-name" id="resTitleName"></div>
-        <div class="res-title-desc" id="resTitleDesc"></div>
-      </div>
+      <div class="res-title-tag hidden" id="resTitleTag"></div>
       <div>
         <div class="res-equity mono" id="resEquity">¥1,000,000</div>
         <div class="res-roi mono" id="resRoi">+0.0%</div>
@@ -1933,15 +1962,21 @@
       <div class="res-meta mono" id="resMeta">取引 0回 / 最大利確 ¥0</div>
       <div class="mp-result-board hidden" id="mpResultBoard"></div>
       <div class="reaction-bar hidden" id="resReactionBar" data-reaction-bar>
-        <button type="button" class="react-btn" data-emoji="🔥" aria-label="リアクション 炎">🔥</button>
-        <button type="button" class="react-btn" data-emoji="👏" aria-label="リアクション 拍手">👏</button>
-        <button type="button" class="react-btn" data-emoji="😱" aria-label="リアクション 驚き">😱</button>
-        <button type="button" class="react-btn" data-emoji="💀" aria-label="リアクション 破産">💀</button>
-        <button type="button" class="react-btn" data-emoji="🚀" aria-label="リアクション 急騰">🚀</button>
+        <button type="button" class="react-btn" data-react="NICE" aria-label="リアクション NICE">NICE</button>
+        <button type="button" class="react-btn" data-react="PUMP" aria-label="リアクション PUMP">PUMP</button>
+        <button type="button" class="react-btn" data-react="HYPE" aria-label="リアクション HYPE">HYPE</button>
+        <button type="button" class="react-btn" data-react="RIP" aria-label="リアクション RIP">RIP</button>
+        <button type="button" class="react-btn" data-react="GG" aria-label="リアクション GG">GG</button>
       </div>
       <div class="share-row">
-        <button type="button" class="share-btn" id="shareCopyBtn">📋 結果をコピー</button>
-        <button type="button" class="share-btn x-btn" id="shareXBtn">𝕏 でシェア</button>
+        <button type="button" class="share-btn" id="shareCopyBtn">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span id="shareCopyLabel">結果をコピー</span>
+        </button>
+        <button type="button" class="share-btn" id="shareXBtn">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l11.733 16h4.267l-11.733 -16z"/><path d="M4 20l6.768 -6.768m2.46 -2.46l6.772 -6.772"/></svg>
+          <span>X でシェア</span>
+        </button>
       </div>
       <div class="res-wait-note hidden" id="resWaitNote">ホストが次の試合を開始するのを待っています…</div>
       <div class="cta-group">
@@ -1971,6 +2006,7 @@
   const BEST_KEY = 'trade_60s_best_v3';
   const NAME_KEY = 'trade_60s_name_v1';
   const STATS_KEY = 'trade_60s_stats_v1';
+  const DAILY_PLAYED_KEY = 'trade_60s_daily_played_v1';
   const AUDIO_KEY = 'trade_60s_audio_v1';
   const PEER_PREFIX = 't60s-v1-';
   const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1978,7 +2014,7 @@
   const BROADCAST_EVERY_TICKS = 2;
   const COUNTDOWN_SEC = 3.0;
   const ALLOWED_LEVERAGES = new Set([1, 10, 50, 100]);
-  const ALLOWED_REACTIONS = new Set(['🔥', '👏', '😱', '💀', '🚀']);
+  const ALLOWED_REACTIONS = new Set(['NICE', 'PUMP', 'HYPE', 'RIP', 'GG']);
   const REACTION_COOLDOWN_MS = 600;
   const PEER_CONFIG = {
     debug: 0,
@@ -2006,15 +2042,17 @@
   function loadAudioPrefs() {
     try {
       const raw = JSON.parse(localStorage.getItem(AUDIO_KEY) || '{}');
+      const bgmVol = raw.bgmOn === false
+        ? 0
+        : (Number.isFinite(raw.bgmVol) ? Math.max(0, Math.min(1, raw.bgmVol)) : 0.35);
       return {
         muted: !!raw.muted,
-        bgmOn: raw.bgmOn !== undefined ? !!raw.bgmOn : true,
-        bgmVol: Number.isFinite(raw.bgmVol) ? Math.max(0, Math.min(1, raw.bgmVol)) : 0.35,
+        bgmVol,
         sfxVol: Number.isFinite(raw.sfxVol) ? Math.max(0, Math.min(1, raw.sfxVol)) : 0.8,
         vibeOn: raw.vibeOn !== undefined ? !!raw.vibeOn : true,
       };
     } catch {
-      return { muted: false, bgmOn: true, bgmVol: 0.35, sfxVol: 0.8, vibeOn: true };
+      return { muted: false, bgmVol: 0.35, sfxVol: 0.8, vibeOn: true };
     }
   }
 
@@ -2022,7 +2060,6 @@
     try {
       localStorage.setItem(AUDIO_KEY, JSON.stringify({
         muted: SFX.muted,
-        bgmOn: BGM.enabled,
         bgmVol: BGM.volume,
         sfxVol: SFX.volume,
         vibeOn: Haptics.enabled,
@@ -2047,7 +2084,6 @@
     loss() { this.vibrate(32); },
     stopLoss() { this.vibrate([85, 40, 115]); },
     newsHit() { this.vibrate([22, 18, 22]); },
-    rankUp() { this.vibrate([12, 18, 16]); },
     reaction() { this.vibrate(10); },
     finish() { this.vibrate([22, 28, 22]); },
   };
@@ -2065,9 +2101,11 @@
           this.ctx = new AC();
           this.sfxBus = this.ctx.createGain();
           this.bgmBus = this.ctx.createGain();
+          const now = this.ctx.currentTime;
+          this.sfxBus.gain.setValueAtTime(this.muted ? 0 : this.volume, now);
+          this.bgmBus.gain.setValueAtTime((this.muted || document.hidden) ? 0 : BGM.volume * 0.24, now);
           this.sfxBus.connect(this.ctx.destination);
           this.bgmBus.connect(this.ctx.destination);
-          this.syncGains();
         }
       }
       if (this.ctx && this.ctx.state === 'suspended') {
@@ -2078,7 +2116,7 @@
       if (!this.ctx) return;
       const now = this.ctx.currentTime;
       const sfxLevel = this.muted ? 0 : this.volume;
-      const bgmLevel = this.muted || !BGM.enabled ? 0 : BGM.volume * 0.28;
+      const bgmLevel = (this.muted || document.hidden) ? 0 : BGM.volume * 0.24;
       if (this.sfxBus) this.sfxBus.gain.setTargetAtTime(sfxLevel, now, 0.02);
       if (this.bgmBus) this.bgmBus.gain.setTargetAtTime(bgmLevel, now, 0.05);
     },
@@ -2151,11 +2189,7 @@
       this.play(880, 'sine', 0.05, 0.06, 660, 0);
     },
     reaction() {
-      this.play(680, 'sine', 0.07, 0.07, 940, 0);
-    },
-    rankUp() {
-      this.play(784, 'triangle', 0.09, 0.07, null, 0);
-      this.play(1046.5, 'sine', 0.14, 0.07, null, 0.06);
+      this.play(660, 'sine', 0.06, 0.06, 880, 0);
     },
     finish() {
       this.play(523.25, 'sine', 0.4, 0.11, null, 0);
@@ -2166,18 +2200,16 @@
 
   // 控えめなミニマル・シンセBGM（残り10秒でテンポアップ）
   const BGM = {
-    enabled: audioPrefs.bgmOn,
     volume: audioPrefs.bgmVol,
     playing: false,
     urgent: false,
     stepIdx: 0,
     timer: null,
-    // Am9 -> Fmaj7 -> Cmaj7 -> G6 の柔らかなアルペジオとディープベース
     chords: [
-      { bass: 110.0, arp: [220.0, 261.63, 329.63, 392.0] },   // Am7
-      { bass: 87.31, arp: [174.61, 220.0, 261.63, 329.63] },  // Fmaj7
-      { bass: 130.81, arp: [261.63, 329.63, 392.0, 493.88] }, // Cmaj7
-      { bass: 98.0, arp: [196.0, 246.94, 293.66, 329.63] },   // G6
+      { bass: 110.0, arp: [220.0, 261.63, 329.63, 392.0] },
+      { bass: 87.31, arp: [174.61, 220.0, 261.63, 329.63] },
+      { bass: 130.81, arp: [261.63, 329.63, 392.0, 493.88] },
+      { bass: 98.0, arp: [196.0, 246.94, 293.66, 329.63] },
     ],
     start() {
       if (this.playing) return;
@@ -2202,11 +2234,11 @@
     _scheduleNext() {
       if (!this.playing) return;
       this._playStep();
-      const stepMs = this.urgent ? 220 : 254;
+      const stepMs = this.urgent ? 220 : 256;
       this.timer = setTimeout(() => this._scheduleNext(), stepMs);
     },
     _playStep() {
-      if (SFX.muted || !this.enabled || this.volume <= 0 || !SFX.ctx || !SFX.bgmBus) {
+      if (SFX.muted || document.hidden || this.volume <= 0 || !SFX.ctx || !SFX.bgmBus) {
         this.stepIdx = (this.stepIdx + 1) % 32;
         return;
       }
@@ -2214,18 +2246,11 @@
       const chord = this.chords[Math.floor(this.stepIdx / 8) % this.chords.length];
       const pos = this.stepIdx % 8;
 
-      // 柔らかいディープベース（小節頭＆裏拍）
       if (pos === 0 || pos === 4) {
-        this._tone(chord.bass, 'sine', 0.42, pos === 0 ? 0.24 : 0.16, 480, t);
+        this._tone(chord.bass, 'sine', 0.42, pos === 0 ? 0.22 : 0.14, 420, t);
       }
-      // 控えめなアルペジオパルス
       const note = chord.arp[(pos + (pos >= 4 ? 1 : 0)) % chord.arp.length] * (this.urgent && pos % 2 === 1 ? 2 : 1);
-      this._tone(note, 'triangle', 0.18, this.urgent ? 0.12 : 0.095, this.urgent ? 1400 : 950, t);
-
-      // 残り10秒の緊張パルス
-      if (this.urgent && pos % 2 === 0) {
-        this._tone(1600, 'sine', 0.03, 0.045, 2200, t);
-      }
+      this._tone(note, 'sine', 0.18, this.urgent ? 0.1 : 0.08, this.urgent ? 1100 : 820, t);
       this.stepIdx = (this.stepIdx + 1) % 32;
     },
     _tone(freq, type, dur, vol, cutoff, t) {
@@ -2280,9 +2305,8 @@
     timerVal: document.getElementById('timerVal'),
     audioBtn: document.getElementById('audioBtn'),
     audioPanel: document.getElementById('audioPanel'),
-    audioCloseBtn: document.getElementById('audioCloseBtn'),
-    bgmToggle: document.getElementById('bgmToggle'),
     bgmVolRange: document.getElementById('bgmVolRange'),
+    bgmVolVal: document.getElementById('bgmVolVal'),
     sfxVolRange: document.getElementById('sfxVolRange'),
     sfxVolVal: document.getElementById('sfxVolVal'),
     vibeToggle: document.getElementById('vibeToggle'),
@@ -2318,7 +2342,6 @@
     mpWaitingView: document.getElementById('mpWaitingView'),
     mpNameInput: document.getElementById('mpNameInput'),
     mpCodeInput: document.getElementById('mpCodeInput'),
-    mpEntryHint: document.getElementById('mpEntryHint'),
     createRoomBtn: document.getElementById('createRoomBtn'),
     joinRoomBtn: document.getElementById('joinRoomBtn'),
     mpBackTitleBtn: document.getElementById('mpBackTitleBtn'),
@@ -2327,7 +2350,6 @@
     mpQrBtn: document.getElementById('mpQrBtn'),
     mpQrBox: document.getElementById('mpQrBox'),
     mpQrCanvas: document.getElementById('mpQrCanvas'),
-    mpQrCaption: document.getElementById('mpQrCaption'),
     mpPlayerCount: document.getElementById('mpPlayerCount'),
     mpPlayerList: document.getElementById('mpPlayerList'),
     mpWaitHint: document.getElementById('mpWaitHint'),
@@ -2336,9 +2358,7 @@
     resultOverlay: document.getElementById('resultOverlay'),
     recordPill: document.getElementById('recordPill'),
     resRank: document.getElementById('resRank'),
-    resTitleBox: document.getElementById('resTitleBox'),
-    resTitleName: document.getElementById('resTitleName'),
-    resTitleDesc: document.getElementById('resTitleDesc'),
+    resTitleTag: document.getElementById('resTitleTag'),
     resEquity: document.getElementById('resEquity'),
     resRoi: document.getElementById('resRoi'),
     sparkCanvas: document.getElementById('sparkCanvas'),
@@ -2346,6 +2366,7 @@
     mpResultBoard: document.getElementById('mpResultBoard'),
     resReactionBar: document.getElementById('resReactionBar'),
     shareCopyBtn: document.getElementById('shareCopyBtn'),
+    shareCopyLabel: document.getElementById('shareCopyLabel'),
     shareXBtn: document.getElementById('shareXBtn'),
     resWaitNote: document.getElementById('resWaitNote'),
     retryBtn: document.getElementById('retryBtn'),
@@ -2353,7 +2374,7 @@
     resTitleBtn: document.getElementById('resTitleBtn'),
   };
 
-  const ctx = el.canvas.getContext('2d');
+  const ctx = el.canvas.getContext('2d', { alpha: false }) || el.canvas.getContext('2d');
 
   // =========================================================
   // 状態
@@ -2506,12 +2527,9 @@
     const legacyBest = loadBest();
     return {
       plays: 0,
-      sRanks: 0,
-      multiWins: 0,
       bankrupts: 0,
       bestEquity: legacyBest || 0,
       bestSingleWin: 0,
-      totalTrades: 0,
       dailyBest: {},
       recent: [],
     };
@@ -2524,14 +2542,11 @@
       const base = createEmptyStats();
       return {
         plays: Number(parsed.plays) || 0,
-        sRanks: Number(parsed.sRanks) || 0,
-        multiWins: Number(parsed.multiWins) || 0,
         bankrupts: Number(parsed.bankrupts) || 0,
         bestEquity: Math.max(base.bestEquity, Number(parsed.bestEquity) || 0),
         bestSingleWin: Number(parsed.bestSingleWin) || 0,
-        totalTrades: Number(parsed.totalTrades) || 0,
         dailyBest: parsed.dailyBest && typeof parsed.dailyBest === 'object' ? parsed.dailyBest : {},
-        recent: Array.isArray(parsed.recent) ? parsed.recent.slice(0, 10) : [],
+        recent: Array.isArray(parsed.recent) ? parsed.recent.slice(0, 8) : [],
       };
     } catch {
       return createEmptyStats();
@@ -2559,76 +2574,57 @@
     };
   }
 
-  function evaluateTitle({ finalScore, isBankrupt, trades, maxWin, metrics, isMultiWinner }) {
+  function evaluateTitle({ finalScore, isBankrupt, trades, metrics, isMultiWinner }) {
     const m = metrics || {};
     if (isBankrupt) {
-      if (m.bankruptElapsedSec !== null && m.bankruptElapsedSec <= 15) {
-        return { name: '秒速破産', desc: '開始15秒持たずに退場…' };
-      }
-      if ((m.stopLossCount || 0) >= 3) {
-        return { name: 'ロスカット常連', desc: '強制決済の嵐に飲まれた' };
-      }
-      return { name: '破産の美学', desc: '勝負を挑んで散った勇者' };
+      if (m.bankruptElapsedSec !== null && m.bankruptElapsedSec <= 15) return '秒速破産';
+      return '破産の美学';
     }
-    if (trades === 0) {
-      return { name: '鉄壁の傍観者', desc: '1回も取引せず無傷で完走' };
-    }
-    if (finalScore >= 5_000_000) {
-      return { name: '伝説の億り人候補', desc: '60秒で資産5倍超えの怪物' };
-    }
-    if (isMultiWinner) {
-      return { name: 'オンライン覇者', desc: '全員同じ相場で頂点に立った' };
-    }
-    if (finalScore >= 2_500_000 && (m.stopLossCount || 0) === 0) {
-      return { name: '相場の支配者', desc: '無傷でSランクを叩き出した' };
-    }
-    if ((m.lev100Count || 0) >= 2 && finalScore > INITIAL_CAPITAL) {
-      return { name: 'フルレバ狂', desc: '×100を恐れず勝ち抜いた勝負師' };
-    }
-    if ((m.newsWinCount || 0) >= 2) {
-      return { name: 'ニュースハンター', desc: '速報の波を的確に刈り取った' };
-    }
-    if (trades >= 10 && finalScore > INITIAL_CAPITAL) {
-      return { name: '神速スキャルパー', desc: '超高速回転で利益を積み上げた' };
-    }
-    if (trades <= 2 && finalScore >= 1_400_000) {
-      return { name: '鉄の握力', desc: '一撃を信じ抜いて大きく伸ばした' };
-    }
-    if (((m.minEquity ?? INITIAL_CAPITAL) <= 350_000 || (m.stopLossCount || 0) >= 1) && finalScore >= INITIAL_CAPITAL) {
-      return { name: '奇跡の生還者', desc: '崖っぷちから見事に逆転生還' };
-    }
-    if ((m.maxLevUsed || 10) <= 10 && (m.stopLossCount || 0) === 0 && finalScore > INITIAL_CAPITAL) {
-      return { name: '堅実トレーダー', desc: '低リスクで着実に資産を拡大' };
-    }
-    if ((m.maxLevUsed || 0) >= 50 && finalScore > INITIAL_CAPITAL) {
-      return { name: 'ハイレバ勝負師', desc: '高倍率の波を乗りこなした' };
-    }
-    if (finalScore > INITIAL_CAPITAL) {
-      return { name: '勝ち逃げマスター', desc: 'プラス収支で鮮やかにフィニッシュ' };
-    }
-    if (finalScore === INITIAL_CAPITAL) {
-      return { name: 'プラマイゼロの達人', desc: '元手そのままに60秒を生還' };
-    }
-    return { name: '授業料の支払い', desc: '次はニュースとLCを見極めよう' };
+    if (trades === 0) return '鉄壁の傍観者';
+    if (finalScore >= 5_000_000) return '億り人候補';
+    if (isMultiWinner) return 'オンライン覇者';
+    if (finalScore >= 2_500_000 && (m.stopLossCount || 0) === 0) return '相場の支配者';
+    if ((m.lev100Count || 0) >= 2 && finalScore > INITIAL_CAPITAL) return 'フルレバ狂';
+    if ((m.newsWinCount || 0) >= 2) return 'ニュースハンター';
+    if (trades >= 10 && finalScore > INITIAL_CAPITAL) return '神速スキャルパー';
+    if (((m.minEquity ?? INITIAL_CAPITAL) <= 350_000 || (m.stopLossCount || 0) >= 1) && finalScore >= INITIAL_CAPITAL) return '奇跡の生還者';
+    if (finalScore > INITIAL_CAPITAL) return '堅実トレーダー';
+    return '授業料の支払い';
   }
 
-  function recordMatchStats({ mode, score, roi, rankLabel, titleName, trades, maxWin, isBankrupt, isMultiWin, dailyKey }) {
+  function hasPlayedDailyToday() {
+    const today = getTodayKey();
+    try {
+      if (localStorage.getItem(DAILY_PLAYED_KEY) === today) return true;
+    } catch {}
+    const stats = loadStats();
+    return !!stats.dailyBest[today];
+  }
+
+  function markDailyStarted(dailyKey) {
+    if (!dailyKey) return;
+    try { localStorage.setItem(DAILY_PLAYED_KEY, dailyKey); } catch {}
+    const stats = loadStats();
+    if (!stats.dailyBest[dailyKey]) {
+      stats.dailyBest[dailyKey] = { score: 0, rank: '途中終了', title: '途中終了', completed: false };
+      saveStats(stats);
+    }
+  }
+
+  function recordMatchStats({ mode, score, roi, rankLabel, titleName, trades, maxWin, isBankrupt, dailyKey }) {
     const stats = loadStats();
     stats.plays += 1;
-    stats.totalTrades += trades;
     if (isBankrupt) stats.bankrupts += 1;
-    if (!isBankrupt && score >= 2_500_000) stats.sRanks += 1;
-    if (isMultiWin) stats.multiWins += 1;
-    if (!isBankrupt && score > stats.bestEquity) stats.bestEquity = score;
+    if (!isBankrupt && score > stats.bestEquity) {
+      stats.bestEquity = score;
+      if (score > INITIAL_CAPITAL) saveBest(score);
+    }
     if (maxWin > stats.bestSingleWin) stats.bestSingleWin = Math.round(maxWin);
 
-    let isDailyNewRecord = false;
     if (mode === 'daily' && dailyKey) {
-      const prev = stats.dailyBest[dailyKey];
-      if (!isBankrupt && (!prev || score > prev.score)) {
-        stats.dailyBest[dailyKey] = { score, rank: rankLabel, title: titleName };
-        isDailyNewRecord = score > INITIAL_CAPITAL || !prev;
-      }
+      // 1日1回：勝敗・破産に関わらず本日の結果として確定保存
+      try { localStorage.setItem(DAILY_PLAYED_KEY, dailyKey); } catch {}
+      stats.dailyBest[dailyKey] = { score, rank: rankLabel, title: titleName, completed: true };
     }
 
     const now = new Date();
@@ -2642,18 +2638,22 @@
       trades,
       date: stamp,
     });
-    if (stats.recent.length > 10) stats.recent.length = 10;
+    if (stats.recent.length > 8) stats.recent.length = 8;
     saveStats(stats);
-    return { stats, isDailyNewRecord };
+    return { stats };
   }
 
   function updateDailyButtonLabel() {
     const today = getTodayKey();
     const stats = loadStats();
     const rec = stats.dailyBest[today];
-    el.dailySub.textContent = rec
-      ? `${today} / TODAY BEST ${fmtYen(rec.score)}`
-      : `${today} の固定相場に挑戦`;
+    if (hasPlayedDailyToday()) {
+      el.dailyBtn.disabled = true;
+      el.dailySub.textContent = rec && rec.completed ? `本日済 ${fmtYen(rec.score)}` : '本日プレイ済';
+    } else {
+      el.dailyBtn.disabled = false;
+      el.dailySub.textContent = `${today} / 1日1回`;
+    }
   }
 
   // =========================================================
@@ -2988,8 +2988,10 @@
   }
 
   function updateTitleBest() {
-    const b = loadBest();
-    if (b !== null) {
+    const legacy = loadBest() || 0;
+    const statsBest = loadStats().bestEquity || 0;
+    const b = Math.max(legacy, statsBest);
+    if (b > 0) {
       el.bestVal.textContent = fmtYen(b);
       el.bestLine.style.display = 'block';
     } else {
@@ -3010,28 +3012,51 @@
   }
 
   // =========================================================
-  // キャンバスリサイズ（CSS実寸基準で歪みを防止）
+  // キャンバスリサイズ（リサイズ時のみレイアウト参照し毎フレームのリフローを防止）
   // =========================================================
   let viewW = 1, viewH = 1, dpr = 1;
+  let canvasDirty = true;
+  let cachedIdleGrad = null, cachedGradH = 0;
+  const ptXBuf = new Float32Array(MAX_POINTS);
+  const ptYBuf = new Float32Array(MAX_POINTS);
+
+  function hideNews() {
+    el.newsWrap.classList.remove('show');
+    el.newsPill.className = 'news-pill';
+  }
+
+  function setDangerOpacity(valStr) {
+    if (hudCache.dangerOpacity === valStr) return;
+    hudCache.dangerOpacity = valStr;
+    el.dangerVignette.style.opacity = valStr;
+    el.dangerVignette.classList.toggle('active', valStr !== '0');
+  }
 
   function getHeadX() {
     return Math.max(40, Math.min(viewW * 0.72, viewW - PRICE_TAG_W - 26));
   }
 
   function ensureCanvasSize() {
+    canvasDirty = false;
     const w = Math.max(1, el.canvas.clientWidth || window.innerWidth);
     const h = Math.max(1, el.canvas.clientHeight || window.innerHeight);
-    const r = Math.min(window.devicePixelRatio || 1, 2);
-    if (w !== viewW || h !== viewH || r !== dpr || el.canvas.width !== Math.floor(w * r) || el.canvas.height !== Math.floor(h * r)) {
+    const maxDpr = (w * h > 1_000_000) ? 1.5 : 2;
+    const r = Math.min(window.devicePixelRatio || 1, maxDpr);
+    const targetW = Math.floor(w * r);
+    const targetH = Math.floor(h * r);
+    if (w !== viewW || h !== viewH || r !== dpr || el.canvas.width !== targetW || el.canvas.height !== targetH) {
       viewW = w;
       viewH = h;
       dpr = r;
-      el.canvas.width = Math.floor(w * r);
-      el.canvas.height = Math.floor(h * r);
+      el.canvas.width = targetW;
+      el.canvas.height = targetH;
       ctx.setTransform(r, 0, 0, r, 0, 0);
+      cachedIdleGrad = null;
+      cachedGradH = 0;
     }
   }
   window.addEventListener('resize', () => {
+    canvasDirty = true;
     ensureCanvasSize();
     if (state.mode === 'result') {
       drawSparkline(state.equityHistory);
@@ -3103,7 +3128,7 @@
     state.activeNews = null;
     state.newsDrift = 0;
     state.newsShockTimer = 0;
-    el.newsWrap.classList.remove('show');
+    hideNews();
   }
 
   function stepMarketTick(stepDt) {
@@ -3177,7 +3202,7 @@
         item.triggered = true;
         state.activeNews = { stage: 'warn', timer: 1.2, news: item.news };
         el.newsPill.className = 'news-pill warn';
-        el.newsPill.textContent = '⚡ 速報';
+        el.newsPill.textContent = 'BREAKING / 速報';
         el.newsWrap.classList.add('show');
         SFX.newsWarn();
       }
@@ -3203,7 +3228,7 @@
         triggerShake();
       } else if (state.activeNews.stage === 'impact' && state.activeNews.timer <= 0) {
         state.activeNews = null;
-        el.newsWrap.classList.remove('show');
+        hideNews();
       }
     }
   }
@@ -3444,7 +3469,7 @@
   }
 
   function drawChart(now, dt) {
-    ensureCanvasSize();
+    if (canvasDirty || viewW <= 1 || viewH <= 1) ensureCanvasSize();
     const W = viewW, H = viewH;
 
     // 背景クリア（シェイク時も画面端が欠けないよう全面塗ってから座標変換）
@@ -3452,7 +3477,8 @@
     ctx.fillRect(0, 0, W, H);
 
     const pts = state.points;
-    if (pts.length < 2) return;
+    const ptLen = pts.length;
+    if (ptLen < 2) return;
 
     let shakeX = 0;
     if (state.shakeTimer > 0) {
@@ -3461,58 +3487,69 @@
       shakeX = Math.sin(state.shakeTimer * 75) * intensity;
     }
 
+    const isActiveScene = state.mode === 'playing' || state.mode === 'tutorial' || state.mode === 'countdown';
     ctx.save();
     if (shakeX !== 0) ctx.translate(shakeX, 0);
 
     const headX = getHeadX();
     const stepX = headX / (MAX_POINTS - 1);
-
-    // 微細な水平グリッド（3本）と右端価格目盛
     const topY = H * 0.18;
     const botY = H * 0.74;
-    ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    for (let i = 0; i <= 3; i++) {
-      const ratio = i / 3;
-      const y = botY - ratio * (botY - topY);
-      const pVal = state.viewMin + ratio * (state.viewMax - state.viewMin);
+    const span = Math.max(0.001, state.viewMax - state.viewMin);
+    const invSpan = (botY - topY) / span;
+    const vMin = state.viewMin;
 
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.07)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(W, y);
-      ctx.stroke();
-
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.34)';
-      ctx.fillText(pVal.toFixed(2), W - 14, y - 8);
+    // 座標を事前計算（GCゼロ・重複計算ゼロ）
+    for (let i = 0; i < ptLen; i++) {
+      ptXBuf[i] = headX - (ptLen - 1 - i) * stepX;
+      ptYBuf[i] = botY - (pts[i].price - vMin) * invSpan;
     }
 
-    // 曲線カラー決定（丸めた損益で統一し、パルス色も明示定義）
+    // 微細な水平グリッド（3本）と右端価格目盛
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.07)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i <= 3; i++) {
+      const y = botY - (i / 3) * (botY - topY);
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+    }
+    ctx.stroke();
+
+    if (isActiveScene) {
+      ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.34)';
+      for (let i = 0; i <= 3; i++) {
+        const ratio = i / 3;
+        const y = botY - ratio * (botY - topY);
+        const pVal = vMin + ratio * span;
+        ctx.fillText(pVal.toFixed(2), W - 14, y - 8);
+      }
+    }
+
+    // 曲線カラー決定（shadowBlurを使わず軽量発光で高FPS維持）
     const roundedPnl = state.position ? Math.round(getPnl()) : 0;
     let lineColor = '#38bdf8';
-    let glowColor = 'rgba(56, 189, 248, 0.55)';
+    let glowStroke = 'rgba(56, 189, 248, 0.2)';
     let pulseColor = 'rgba(56, 189, 248, 0.22)';
-    let gradTop = 'rgba(56, 189, 248, 0.18)';
 
     if (state.position) {
       if (roundedPnl > 0) {
         lineColor = '#10b981';
-        glowColor = 'rgba(16, 185, 129, 0.65)';
+        glowStroke = 'rgba(16, 185, 129, 0.22)';
         pulseColor = 'rgba(16, 185, 129, 0.24)';
-        gradTop = 'rgba(16, 185, 129, 0.22)';
       } else if (roundedPnl < 0) {
         lineColor = '#f43f5e';
-        glowColor = 'rgba(244, 63, 94, 0.65)';
+        glowStroke = 'rgba(244, 63, 94, 0.22)';
         pulseColor = 'rgba(244, 63, 94, 0.24)';
-        gradTop = 'rgba(244, 63, 94, 0.22)';
       }
     }
 
     // ポジション保有時：建値ラインと現在曲線の間を塗りつぶし
     if (state.position) {
-      const entryY = priceToY(state.position.entry);
+      const entryY = botY - (state.position.entry - vMin) * invSpan;
       const fillCol = roundedPnl > 0
         ? 'rgba(16, 185, 129, 0.18)'
         : roundedPnl < 0
@@ -3520,53 +3557,48 @@
           : 'rgba(56, 189, 248, 0.12)';
 
       let startIdx = 0;
-      for (let i = pts.length - 1; i >= 0; i--) {
+      for (let i = ptLen - 1; i >= 0; i--) {
         if (pts[i].tick <= state.position.entryTick) {
           startIdx = i;
           break;
         }
       }
 
-      ctx.save();
       ctx.beginPath();
-      const sx = headX - (pts.length - 1 - startIdx) * stepX;
-      ctx.moveTo(sx, entryY);
-      for (let i = startIdx; i < pts.length; i++) {
-        const x = headX - (pts.length - 1 - i) * stepX;
-        ctx.lineTo(x, priceToY(pts[i].price));
+      ctx.moveTo(ptXBuf[startIdx], entryY);
+      for (let i = startIdx; i < ptLen; i++) {
+        ctx.lineTo(ptXBuf[i], ptYBuf[i]);
       }
       ctx.lineTo(headX, entryY);
       ctx.closePath();
       ctx.fillStyle = fillCol;
       ctx.fill();
-      ctx.restore();
     } else {
-      // 通常時：曲線下のソフトグラデーション
-      ctx.save();
-      ctx.beginPath();
-      const firstX = headX - (pts.length - 1) * stepX;
-      ctx.moveTo(firstX, priceToY(pts[0].price));
-      for (let i = 1; i < pts.length; i++) {
-        const x = headX - (pts.length - 1 - i) * stepX;
-        ctx.lineTo(x, priceToY(pts[i].price));
+      // 通常時：キャッシュ済みグラデーションで曲線下をソフト塗りつぶし
+      if (!cachedIdleGrad || cachedGradH !== H) {
+        cachedGradH = H;
+        cachedIdleGrad = ctx.createLinearGradient(0, topY, 0, H * 0.88);
+        cachedIdleGrad.addColorStop(0, 'rgba(56, 189, 248, 0.16)');
+        cachedIdleGrad.addColorStop(1, 'rgba(6, 8, 13, 0)');
       }
-      ctx.lineTo(headX, H);
-      ctx.lineTo(firstX, H);
+      const fillBottom = Math.min(H, H * 0.88);
+      ctx.beginPath();
+      ctx.moveTo(ptXBuf[0], ptYBuf[0]);
+      for (let i = 1; i < ptLen; i++) {
+        ctx.lineTo(ptXBuf[i], ptYBuf[i]);
+      }
+      ctx.lineTo(headX, fillBottom);
+      ctx.lineTo(ptXBuf[0], fillBottom);
       ctx.closePath();
-
-      const grad = ctx.createLinearGradient(0, topY, 0, H * 0.88);
-      grad.addColorStop(0, gradTop);
-      grad.addColorStop(1, 'rgba(6, 8, 13, 0)');
-      ctx.fillStyle = grad;
+      ctx.fillStyle = cachedIdleGrad;
       ctx.fill();
-      ctx.restore();
     }
 
     // 建値ライン & ロスカット(LC)ライン
     if (state.position) {
       const p = state.position;
-      const entryY = priceToY(p.entry);
-      const rawLiqY = priceToY(p.liqPrice);
+      const entryY = botY - (p.entry - vMin) * invSpan;
+      const rawLiqY = botY - (p.liqPrice - vMin) * invSpan;
 
       // 建値破線
       ctx.save();
@@ -3607,25 +3639,26 @@
       }
     }
 
-    // メイン発光プライスライン
+    // メインプライスライン（shadowBlur不使用・オーバーレイ裏では1パス軽量描画）
     ctx.save();
-    ctx.strokeStyle = lineColor;
-    ctx.lineWidth = 2.6;
-    ctx.lineJoin = 'round';
+    ctx.lineJoin = 'bevel';
     ctx.lineCap = 'round';
-    ctx.shadowColor = glowColor;
-    ctx.shadowBlur = 14;
     ctx.beginPath();
-    for (let i = 0; i < pts.length; i++) {
-      const x = headX - (pts.length - 1 - i) * stepX;
-      const y = priceToY(pts[i].price);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+    ctx.moveTo(ptXBuf[0], ptYBuf[0]);
+    for (let i = 1; i < ptLen; i++) {
+      ctx.lineTo(ptXBuf[i], ptYBuf[i]);
     }
+    if (isActiveScene) {
+      ctx.strokeStyle = glowStroke;
+      ctx.lineWidth = 7;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = lineColor;
+    ctx.lineWidth = 2.4;
     ctx.stroke();
     ctx.restore();
 
-    // トレード履歴マーカー描画（買い▲ / 売り▼ / 利確● / 損切り・LC✕）
+    // トレード履歴マーカー描画（買い▲ / 売り▼ / 決済ドット / LC✕）
     if (state.tradeMarkers.length > 0) {
       const oldestTick = pts[0].tick;
       const latestTick = pts[pts.length - 1].tick;
@@ -3642,42 +3675,34 @@
 
         ctx.save();
         if (mk.kind === 'buy' || mk.kind === 'sell') {
-          const isBuy = mk.kind === 'buy';
-          const dir = isBuy ? -1 : 1;
-          ctx.fillStyle = isBuy ? '#10b981' : '#f43f5e';
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 1.2;
+          const dir = mk.kind === 'buy' ? -1 : 1;
+          ctx.fillStyle = mk.kind === 'buy' ? '#10b981' : '#f43f5e';
           ctx.beginPath();
-          ctx.moveTo(x, y + dir * 7);
-          ctx.lineTo(x - 5, y - dir * 3);
-          ctx.lineTo(x + 5, y - dir * 3);
+          ctx.moveTo(x, y + dir * 6);
+          ctx.lineTo(x - 4.2, y - dir * 2.5);
+          ctx.lineTo(x + 4.2, y - dir * 2.5);
           ctx.closePath();
           ctx.fill();
-          ctx.stroke();
-        } else if (mk.kind === 'close_win' || mk.kind === 'close_even') {
+        } else if (mk.kind === 'stoploss') {
+          ctx.strokeStyle = '#fb7185';
+          ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.arc(x, y, 4.2, 0, Math.PI * 2);
-          ctx.fillStyle = mk.kind === 'close_win' ? '#34d399' : '#cbd5e1';
-          ctx.strokeStyle = '#06080d';
-          ctx.lineWidth = 1.5;
-          ctx.fill();
+          ctx.moveTo(x - 4, y - 4);
+          ctx.lineTo(x + 4, y + 4);
+          ctx.moveTo(x + 4, y - 4);
+          ctx.lineTo(x - 4, y + 4);
           ctx.stroke();
         } else {
-          const sz = mk.kind === 'stoploss' ? 5.2 : 3.8;
-          ctx.strokeStyle = '#fb7185';
-          ctx.lineWidth = mk.kind === 'stoploss' ? 2.4 : 1.8;
           ctx.beginPath();
-          ctx.moveTo(x - sz, y - sz);
-          ctx.lineTo(x + sz, y + sz);
-          ctx.moveTo(x + sz, y - sz);
-          ctx.lineTo(x - sz, y + sz);
-          ctx.stroke();
+          ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+          ctx.fillStyle = mk.kind === 'close_win' ? '#34d399' : '#94a3b8';
+          ctx.fill();
         }
         ctx.restore();
       }
     }
 
-    // 脈打つ先頭ドット & 右側現在価格タグ
+    // 脈打つ先頭ドット & 右側現在価格タグ（shadowBlur不使用）
     const headY = priceToY(state.price);
     const pulse = 1 + Math.sin(now * 0.008) * 0.35;
 
@@ -3688,10 +3713,13 @@
     ctx.fill();
 
     ctx.beginPath();
-    ctx.arc(headX, headY, 4.2, 0, Math.PI * 2);
+    ctx.arc(headX, headY, 6, 0, Math.PI * 2);
+    ctx.fillStyle = glowStroke;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(headX, headY, 4.0, 0, Math.PI * 2);
     ctx.fillStyle = '#ffffff';
-    ctx.shadowColor = lineColor;
-    ctx.shadowBlur = 14;
     ctx.fill();
     ctx.restore();
 
@@ -3735,15 +3763,13 @@
       ctx.save();
       ctx.globalAlpha = a;
       ctx.fillStyle = pt.color;
-      ctx.shadowColor = pt.color;
-      ctx.shadowBlur = 8;
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // フローティング損益ポップアップ描画（画面端で見切れないようクランプ）
+    // フローティング損益ポップアップ描画（shadowBlur不使用・縁取りでくっきり）
     for (let i = state.popups.length - 1; i >= 0; i--) {
       const pop = state.popups[i];
       pop.life -= dt;
@@ -3766,9 +3792,10 @@
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(6, 8, 13, 0.9)';
+      ctx.strokeText(pop.text, clampedX, clampedY, maxTextW);
       ctx.fillStyle = pop.color;
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-      ctx.shadowBlur = 12;
       ctx.fillText(pop.text, clampedX, clampedY, maxTextW);
       ctx.restore();
     }
@@ -3838,10 +3865,7 @@
 
       const lossRatio = getLossRatio();
       const dangerOpacity = lossRatio > 0.5 ? ((lossRatio - 0.5) / 0.5 * 0.9).toFixed(3) : '0';
-      if (hudCache.dangerOpacity !== dangerOpacity) {
-        hudCache.dangerOpacity = dangerOpacity;
-        el.dangerVignette.style.opacity = dangerOpacity;
-      }
+      setDangerOpacity(dangerOpacity);
     } else {
       if (hudCache.pnlShow !== false) {
         hudCache.pnlShow = false;
@@ -3849,10 +3873,7 @@
         el.equityPnl.className = 'equity-pnl mono';
         el.equityPnl.setAttribute('aria-hidden', 'true');
       }
-      if (hudCache.dangerOpacity !== '0') {
-        hudCache.dangerOpacity = '0';
-        el.dangerVignette.style.opacity = '0';
-      }
+      setDangerOpacity('0');
     }
   }
 
@@ -4073,7 +4094,7 @@
         equityHistory: [INITIAL_CAPITAL],
         equitySampleTimer: 0,
         entryGuardUntil: 0,
-        lastReactionAt: 0,
+        lastReactionAt: -Infinity,
       };
       this.players.set(id, player);
 
@@ -4277,7 +4298,7 @@
       const p = this.players.get(playerId);
       if (!p || !p.connected) return;
       const now = performance.now();
-      if (now - (p.lastReactionAt || 0) < REACTION_COOLDOWN_MS) return;
+      if (now - p.lastReactionAt < REACTION_COOLDOWN_MS) return;
       p.lastReactionAt = now;
       this.broadcast({
         type: 'reaction',
@@ -4411,7 +4432,7 @@
         if (!item.triggered && elapsed >= item.at) {
           item.triggered = true;
           this.activeNews = { stage: 'warn', timer: 1.2, news: item.news };
-          this.broadcast({ type: 'news', stage: 'warn', text: '⚡ 速報' });
+          this.broadcast({ type: 'news', stage: 'warn', text: 'BREAKING / 速報' });
         }
       }
 
@@ -4611,8 +4632,8 @@
     leavingToTitle: false,
     prevRanks: new Map(),
     rankDeltas: new Map(),
-    lastLocalReactionAt: 0,
-    mpNewsImpactUntil: 0,
+    lastLocalReactionAt: -Infinity,
+    mpNewsImpactUntil: -Infinity,
   };
 
   let peerJsLoadPromise = null;
@@ -4751,16 +4772,27 @@
     el.mpError.classList.remove('hidden');
   }
 
-  function showFeed(text) {
+  function showFeed(text, tone = '') {
     el.mpFeed.textContent = text;
+    el.mpFeed.className = `mp-feed show${tone ? ' ' + tone : ''}`;
     el.mpFeed.setAttribute('aria-hidden', 'false');
-    el.mpFeed.classList.add('show');
     if (mp.feedTimer) clearTimeout(mp.feedTimer);
     mp.feedTimer = setTimeout(() => {
       el.mpFeed.classList.remove('show');
       el.mpFeed.setAttribute('aria-hidden', 'true');
       mp.feedTimer = null;
     }, 2400);
+  }
+
+  function clearReactions() {
+    if (el.reactionLayer) el.reactionLayer.textContent = '';
+  }
+
+  function clearShareCopyTimer() {
+    if (mp.shareCopyTimer) {
+      clearTimeout(mp.shareCopyTimer);
+      mp.shareCopyTimer = null;
+    }
   }
 
   function mpSend(payload) {
@@ -4786,19 +4818,19 @@
     return false;
   }
 
-  function spawnFloatingReaction(name, emoji) {
-    if (!ALLOWED_REACTIONS.has(emoji) || !el.reactionLayer) return;
+  function spawnFloatingReaction(name, tag) {
+    if (!ALLOWED_REACTIONS.has(tag) || !el.reactionLayer) return;
     while (el.reactionLayer.children.length >= 16) {
       el.reactionLayer.removeChild(el.reactionLayer.children[0]);
     }
     const item = document.createElement('div');
-    item.className = 'reaction-float';
+    item.className = `reaction-float t-${tag}`;
     const leftPct = 18 + Math.random() * 64;
     item.style.left = `${leftPct.toFixed(1)}%`;
 
     const em = document.createElement('span');
-    em.className = 're-emoji';
-    em.textContent = emoji;
+    em.className = 're-tag';
+    em.textContent = tag;
     const nm = document.createElement('span');
     nm.textContent = name;
     item.appendChild(em);
@@ -4809,17 +4841,17 @@
       if (item.parentNode === el.reactionLayer) el.reactionLayer.removeChild(item);
     };
     item.addEventListener('animationend', removeSelf, { once: true });
-    setTimeout(removeSelf, 2300);
+    setTimeout(removeSelf, 2200);
   }
 
-  function sendReaction(emoji) {
-    if (!ALLOWED_REACTIONS.has(emoji)) return;
+  function sendReaction(tag) {
+    if (!ALLOWED_REACTIONS.has(tag)) return;
     const now = performance.now();
     if (now - mp.lastLocalReactionAt < REACTION_COOLDOWN_MS) return;
     mp.lastLocalReactionAt = now;
     SFX.init();
     Haptics.reaction();
-    mpSend({ type: 'reaction', emoji });
+    mpSend({ type: 'reaction', emoji: tag });
   }
 
   function getInviteUrl() {
@@ -4833,7 +4865,9 @@
     const url = getInviteUrl();
     if (!url) return;
     const ok = QRCode.drawToCanvas(el.mpQrCanvas, url);
-    el.mpQrCaption.textContent = ok ? url : `ルームコード: ${mp.roomCode}`;
+    if (!ok && mp.roomCode) {
+      QRCode.drawToCanvas(el.mpQrCanvas, mp.roomCode);
+    }
   }
 
   function closeRoomQr() {
@@ -5073,6 +5107,7 @@
     if (!silent) mp.reqSeq++;
     clearConnectTimer();
     clearFeed();
+    clearReactions();
     if (mp.copyTimer) {
       clearTimeout(mp.copyTimer);
       mp.copyTimer = null;
@@ -5133,12 +5168,13 @@
     state.mpOrderPendingUntil = 0;
     state.tradeMarkers = [];
     clearFeed();
+    clearReactions();
     closeRoomQr();
     setMpHudVisibility(el.countdownOverlay, false);
     setMpHudVisibility(el.liveBoard, false);
     setMpHudVisibility(el.spectatorBar, false);
-    el.newsWrap.classList.remove('show');
-    el.dangerVignette.style.opacity = '0';
+    hideNews();
+    setDangerOpacity('0');
     setControlsActive(false);
     setOverlayVisible(el.titleOverlay, false);
     setOverlayVisible(el.statsOverlay, false);
@@ -5194,11 +5230,13 @@
     state.balance = INITIAL_CAPITAL;
     state.tradeMarkers = [];
     clearFeed();
+    clearReactions();
+    clearShareCopyTimer();
     setMpHudVisibility(el.countdownOverlay, false);
     setMpHudVisibility(el.liveBoard, false);
     setMpHudVisibility(el.spectatorBar, false);
-    el.newsWrap.classList.remove('show');
-    el.dangerVignette.style.opacity = '0';
+    hideNews();
+    setDangerOpacity('0');
     clearShake();
     setControlsActive(false);
     setOverlayVisible(el.multiOverlay, false);
@@ -5273,20 +5311,13 @@
     mp.leaderboard = leaderboard;
     const now = performance.now();
 
-    // 順位変動の検出（試合中のみ）
+    // 順位変動の検出（試合中のみ：バッジと左アクセント線のみでクリーンに表示）
     if (state.mode === 'playing') {
       for (const row of leaderboard) {
         const prev = mp.prevRanks.get(row.id);
         if (prev !== undefined && prev !== row.rank) {
-          const delta = prev - row.rank; // +なら上昇, -なら下降
+          const delta = prev - row.rank;
           mp.rankDeltas.set(row.id, { delta, until: now + 2400 });
-          if (row.id === mp.playerId && delta > 0 && !row.bankrupt) {
-            SFX.rankUp();
-            Haptics.rankUp();
-            if (row.rank === 1 && leaderboard.length >= 2) {
-              showFeed('👑 1位に浮上！');
-            }
-          }
         }
         mp.prevRanks.set(row.id, row.rank);
       }
@@ -5444,7 +5475,9 @@
 
   function showMultiResult(msg) {
     BGM.stop();
+    closeAudioPanel();
     blurActiveElement();
+    clearShareCopyTimer();
     const alreadyPlayedBankruptSfx = state.mpBankruptSoundPlayed;
     state.mode = 'result';
     state.position = null;
@@ -5461,10 +5494,9 @@
     setMpHudVisibility(el.countdownOverlay, false);
     setMpHudVisibility(el.liveBoard, false);
     setMpHudVisibility(el.spectatorBar, false);
-    el.newsWrap.classList.remove('show');
-    el.dangerVignette.style.opacity = '0';
+    hideNews();
+    setDangerOpacity('0');
     el.timerVal.classList.remove('urgent');
-    hudCache.dangerOpacity = '0';
     hudCache.timerUrgent = false;
     setControlsActive(false);
     updateHUD();
@@ -5493,11 +5525,10 @@
     const roiSign = roi >= 0.05 ? '+' : '';
     const rankLabel = isBankrupt ? '破産' : `${myRank}位 / ${totalPlayers}人`;
 
-    const titleInfo = evaluateTitle({
+    const titleName = evaluateTitle({
       finalScore,
       isBankrupt,
       trades: msg.myTrades,
-      maxWin: msg.myMaxWin,
       metrics: state.matchMetrics,
       isMultiWinner,
     });
@@ -5507,17 +5538,16 @@
       score: finalScore,
       roi,
       rankLabel,
-      titleName: titleInfo.name,
+      titleName,
       trades: msg.myTrades,
       maxWin: msg.myMaxWin,
       isBankrupt,
-      isMultiWin: isMultiWinner,
     });
 
     state.lastShareText = buildShareText({
       mode: 'multi',
       rankLabel,
-      titleName: titleInfo.name,
+      titleName,
       finalScore,
       roiSign,
       roiStr,
@@ -5533,9 +5563,8 @@
     el.recordPill.textContent = 'WINNER';
     el.resRank.textContent = rankLabel;
     el.resRank.style.color = badgeColor;
-    el.resTitleName.textContent = `【${titleInfo.name}】`;
-    el.resTitleDesc.textContent = titleInfo.desc;
-    el.resTitleBox.classList.remove('hidden');
+    el.resTitleTag.textContent = `【${titleName}】`;
+    el.resTitleTag.classList.remove('hidden');
     el.resEquity.textContent = fmtYen(finalScore);
     el.resRoi.textContent = `${roiSign}${roiStr}%`;
     el.resRoi.className = `res-roi mono ${roi > 0 ? 'bull-txt' : roi < 0 ? 'bear-txt' : ''}`.trim();
@@ -5544,7 +5573,7 @@
     renderMultiResultBoard(mp.leaderboard);
     el.mpResultBoard.classList.remove('hidden');
     el.resReactionBar.classList.remove('hidden');
-    el.shareCopyBtn.textContent = '📋 結果をコピー';
+    el.shareCopyLabel.textContent = '結果をコピー';
     updateResultHostControls();
 
     setOverlayVisible(el.resultOverlay, true);
@@ -5581,6 +5610,8 @@
         if (state.gameType === 'multi' && state.mode === 'result') {
           if (msg.status === 'lobby') {
             state.mode = 'lobby';
+            clearReactions();
+            clearShareCopyTimer();
             setOverlayVisible(el.resultOverlay, false);
             el.mpEntryView.classList.add('hidden');
             el.mpWaitingView.classList.remove('hidden');
@@ -5596,6 +5627,8 @@
         blurActiveElement();
         closeAudioPanel();
         closeRoomQr();
+        clearReactions();
+        clearShareCopyTimer();
         SFX.init();
         state.gameType = 'multi';
         state.mode = 'countdown';
@@ -5616,7 +5649,7 @@
         resetMatchMetrics();
         mp.prevRanks.clear();
         mp.rankDeltas.clear();
-        mp.mpNewsImpactUntil = 0;
+        mp.mpNewsImpactUntil = -Infinity;
 
         state.points = (msg.points || []).map(pt => ({ tick: pt.tick, price: pt.price }));
         state.price = msg.price;
@@ -5641,7 +5674,8 @@
         clearFeed();
         el.flashOverlay.classList.remove('boom');
         clearShake();
-        el.newsWrap.classList.remove('show');
+        hideNews();
+        setDangerOpacity('0');
         setMpHudVisibility(el.spectatorBar, false);
         setOverlayVisible(el.titleOverlay, false);
         setOverlayVisible(el.multiOverlay, false);
@@ -5724,7 +5758,7 @@
           Haptics.newsHit();
           triggerShake();
         } else {
-          el.newsWrap.classList.remove('show');
+          hideNews();
         }
         break;
 
@@ -5811,9 +5845,9 @@
         if (state.gameType !== 'multi' || state.mode !== 'playing') return;
         if (msg.playerId !== mp.playerId) {
           if (msg.kind === 'bigwin') {
-            showFeed(`🔥 ${msg.name} が ${fmtYen(msg.pnl, true)} 利確！`);
+            showFeed(`BIG WIN — ${msg.name} ${fmtYen(msg.pnl, true)}`, 'bull');
           } else {
-            showFeed(msg.kind === 'bankrupt' ? `💀 ${msg.name} が破産！` : `⚡ ${msg.name} がロスカット！`);
+            showFeed(msg.kind === 'bankrupt' ? `BANKRUPT — ${msg.name} が破産` : `LIQUIDATED — ${msg.name} がロスカット`);
           }
         }
         break;
@@ -5876,9 +5910,9 @@
       ],
     },
     {
-      title: '4. ⚡ ニュース速報に要注意！',
+      title: '4. ニュース速報に要注意！',
       body: [
-        '試合中 3〜4回、', { cls: 'tut-em-gold', text: '⚡ 速報（1.2秒予告）' }, ' の直後にニュースが発生！',
+        '試合中 3〜4回、', { cls: 'tut-em-gold', text: '速報（1.2秒予告）' }, ' の直後にニュースが発生！',
         { cls: 'tut-em-bull', text: '緑（好材料）は急騰' }, '、', { cls: 'tut-em-bear', text: '赤（悪材料）は急落' },
         ' します。予告が出たら逃げるか、発表を見て飛び乗るのがカギです。'
       ],
@@ -5936,7 +5970,7 @@
 
     state.activeNews = { stage: 'warn', timer: 1.2, news: sample };
     el.newsPill.className = 'news-pill warn';
-    el.newsPill.textContent = '⚡ 速報';
+    el.newsPill.textContent = 'BREAKING / 速報';
     el.newsWrap.classList.add('show');
     SFX.newsWarn();
   }
@@ -5961,7 +5995,7 @@
       triggerShake();
     } else if (state.activeNews.stage === 'impact' && state.activeNews.timer <= 0) {
       state.activeNews = null;
-      el.newsWrap.classList.remove('show');
+      hideNews();
     }
   }
 
@@ -5996,7 +6030,7 @@
     if (def.mission) {
       el.tutMission.classList.remove('hidden');
       el.tutMission.classList.toggle('done', tut.completed.has(tut.step));
-      el.tutMission.textContent = tut.completed.has(tut.step) ? '✓ 体験クリア！（続けて試すこともできます）' : def.mission;
+      el.tutMission.textContent = tut.completed.has(tut.step) ? 'CLEAR — 続けて試すこともできます' : def.mission;
     } else {
       el.tutMission.classList.add('hidden');
     }
@@ -6031,7 +6065,7 @@
     state.activeNews = null;
     state.newsDrift = 0;
     state.newsShockTimer = 0;
-    el.newsWrap.classList.remove('show');
+    hideNews();
 
     if (tut.step === 0) {
       state.position = null;
@@ -6073,7 +6107,7 @@
     if (tut.step === 0) {
       tut.completed.add(0);
       el.tutMission.classList.add('done');
-      el.tutMission.textContent = '✓ エントリー完了！次のステップへ進みます…';
+      el.tutMission.textContent = 'CLEAR — エントリー完了！次のステップへ進みます…';
       clearTutHighlights();
       clearTutTimers();
       tut.autoTimer = setTimeout(() => {
@@ -6087,7 +6121,7 @@
     } else if (tut.step === 2) {
       tut.completed.add(2);
       el.tutMission.classList.add('done');
-      el.tutMission.textContent = '✓ 赤い LC ラインの近さを確認できました！（そのまま決済も試せます）';
+      el.tutMission.textContent = 'CLEAR — 赤い LC ラインの近さを確認できました！（そのまま決済も試せます）';
       clearTutHighlights();
     }
   }
@@ -6097,8 +6131,8 @@
       tut.completed.add(1);
       el.tutMission.classList.add('done');
       el.tutMission.textContent = isStopLoss
-        ? '✓ 強制ロスカットを体感しました！次のステップへ進みます…'
-        : '✓ 決済完了！損益が資産に反映されました。次へ進みます…';
+        ? 'CLEAR — 強制ロスカットを体感しました！次のステップへ進みます…'
+        : 'CLEAR — 決済完了！損益が資産に反映されました。次へ進みます…';
       clearTutHighlights();
       clearTutTimers();
       tut.autoTimer = setTimeout(() => {
@@ -6113,7 +6147,7 @@
     if (tut.step === 2 && lev >= 50) {
       tut.completed.add(2);
       el.tutMission.classList.add('done');
-      el.tutMission.textContent = `✓ ×${lev} に切替完了！試しに「買い」か「売り」を押すと LC ラインがすぐ近くに出ます。`;
+      el.tutMission.textContent = `CLEAR — ×${lev} に切替完了！試しに「買い」か「売り」を押すと LC ラインがすぐ近くに出ます。`;
       setTutHighlight(el.buyBtn);
     }
   }
@@ -6168,7 +6202,7 @@
     state.activeNews = null;
     state.newsDrift = 0;
     state.newsShockTimer = 0;
-    el.newsWrap.classList.remove('show');
+    hideNews();
     el.tutPanel.classList.remove('with-news');
     setOverlayVisible(el.tutPanel, false);
   }
@@ -6184,13 +6218,13 @@
     el.muteBtn.setAttribute('aria-pressed', String(SFX.muted));
     el.muteBtn.setAttribute('aria-label', SFX.muted ? 'ミュート解除' : 'ミュート');
 
-    el.bgmToggle.classList.toggle('on', BGM.enabled);
-    el.bgmToggle.textContent = BGM.enabled ? 'ON' : 'OFF';
-    el.bgmToggle.setAttribute('aria-pressed', String(BGM.enabled));
-    el.bgmVolRange.value = String(Math.round(BGM.volume * 100));
+    const bgmPct = Math.round(BGM.volume * 100);
+    el.bgmVolRange.value = String(bgmPct);
+    el.bgmVolVal.textContent = bgmPct === 0 ? 'OFF' : `${bgmPct}%`;
 
-    el.sfxVolRange.value = String(Math.round(SFX.volume * 100));
-    el.sfxVolVal.textContent = `${Math.round(SFX.volume * 100)}%`;
+    const sfxPct = Math.round(SFX.volume * 100);
+    el.sfxVolRange.value = String(sfxPct);
+    el.sfxVolVal.textContent = sfxPct === 0 ? 'OFF' : `${sfxPct}%`;
 
     el.vibeToggle.classList.toggle('on', Haptics.enabled);
     el.vibeToggle.textContent = Haptics.enabled ? 'ON' : 'OFF';
@@ -6215,9 +6249,7 @@
       { k: '総プレイ回数', v: `${stats.plays}回` },
       { k: '最高資産', v: stats.bestEquity > 0 ? fmtYen(stats.bestEquity) : '—' },
       { k: '最大一撃利確', v: stats.bestSingleWin > 0 ? fmtYen(stats.bestSingleWin, true) : '—' },
-      { k: 'Sランク / オンライン優勝', v: `${stats.sRanks}回 / ${stats.multiWins}回` },
       { k: '通算破産回数', v: `${stats.bankrupts}回` },
-      { k: '累計取引回数', v: `${stats.totalTrades}回` },
     ];
     el.statsGrid.textContent = '';
     for (const c of cells) {
@@ -6236,7 +6268,10 @@
 
     const today = getTodayKey();
     const dailyRec = stats.dailyBest[today];
-    el.statsDailyLabel.textContent = dailyRec ? `本日DAILY: ${fmtYen(dailyRec.score)}` : `本日DAILY: 未挑戦`;
+    const playedToday = hasPlayedDailyToday();
+    el.statsDailyLabel.textContent = playedToday
+      ? (dailyRec && dailyRec.completed ? `本日DAILY: ${fmtYen(dailyRec.score)}` : '本日DAILY: プレイ済')
+      : '本日DAILY: 未挑戦';
 
     el.statsHistoryList.textContent = '';
     if (!stats.recent.length) {
@@ -6294,6 +6329,7 @@
   }
 
   function closeStatsModal() {
+    blurActiveElement();
     setOverlayVisible(el.statsOverlay, false);
     setOverlayVisible(el.titleOverlay, true);
   }
@@ -6303,15 +6339,25 @@
   // =========================================================
   function startGame(modeType = 'solo') {
     if (state.mode === 'playing' || state.mode === 'countdown') return;
+    const isDaily = modeType === 'daily';
+    if (isDaily && hasPlayedDailyToday()) {
+      updateDailyButtonLabel();
+      return;
+    }
+
     stopTutorial();
     closeAudioPanel();
     blurActiveElement();
+    clearShareCopyTimer();
     SFX.init();
     SFX.entry();
 
-    const isDaily = modeType === 'daily';
     state.gameType = isDaily ? 'daily' : 'solo';
     state.dailyDateKey = isDaily ? getTodayKey() : '';
+    if (isDaily) {
+      markDailyStarted(state.dailyDateKey);
+      updateDailyButtonLabel();
+    }
     state.rng = isDaily
       ? createMulberry32(hashSeed(`60s-trade-daily-${state.dailyDateKey}`))
       : Math.random;
@@ -6335,11 +6381,11 @@
     resetMatchMetrics();
 
     if (isDaily) {
-      // デイリーは同じ日付なら誰でも完全に同じ初期波形＆ニュースを再現
       initWave();
     }
 
     clearFeed();
+    clearReactions();
     setMpHudVisibility(el.countdownOverlay, false);
     setMpHudVisibility(el.liveBoard, false);
     setMpHudVisibility(el.spectatorBar, false);
@@ -6348,7 +6394,7 @@
     el.resWaitNote.classList.add('hidden');
     el.resLobbyBtn.classList.add('hidden');
     el.retryBtn.classList.remove('hidden');
-    el.retryBtn.textContent = isDaily ? '今日の相場に再挑戦' : 'もう一度';
+    el.retryBtn.textContent = 'もう一度';
     el.resTitleBtn.textContent = 'タイトルへ';
     el.flashOverlay.classList.remove('boom');
     clearShake();
@@ -6369,16 +6415,17 @@
   function endGame(bankrupt, alreadyPlayedStopLoss = false) {
     if (state.mode !== 'playing' || (state.gameType !== 'solo' && state.gameType !== 'daily')) return;
     BGM.stop();
+    closeAudioPanel();
     blurActiveElement();
+    clearShareCopyTimer();
     state.mode = 'result';
     state.resultReadyAt = performance.now() + RESULT_RETRY_GUARD_MS;
     state.activeNews = null;
     state.newsDrift = 0;
     state.newsShockTimer = 0;
-    el.newsWrap.classList.remove('show');
-    el.dangerVignette.style.opacity = '0';
+    hideNews();
+    setDangerOpacity('0');
     el.timerVal.classList.remove('urgent');
-    hudCache.dangerOpacity = '0';
     hudCache.timerUrgent = false;
     setControlsActive(false);
 
@@ -6398,7 +6445,6 @@
     state.equityHistory.push(finalScore);
     const roi = ((finalScore - INITIAL_CAPITAL) / INITIAL_CAPITAL) * 100;
 
-    // ランク判定
     let rank = 'C', rankColor = '#94a3b8';
     if (isBankrupt) {
       rank = '破産'; rankColor = '#f43f5e';
@@ -6410,35 +6456,32 @@
       rank = 'B'; rankColor = '#38bdf8';
     }
 
-    const titleInfo = evaluateTitle({
+    const titleName = evaluateTitle({
       finalScore,
       isBankrupt,
       trades: state.trades,
-      maxWin: state.maxWin,
       metrics: state.matchMetrics,
       isMultiWinner: false,
     });
 
     const isDaily = state.gameType === 'daily';
-    const { isDailyNewRecord } = recordMatchStats({
+    const prevBest = Math.max(loadBest() || 0, loadStats().bestEquity || 0);
+    const isSoloNewRecord = !isDaily && !isBankrupt && finalScore > INITIAL_CAPITAL && (prevBest === 0 || finalScore > prevBest);
+
+    recordMatchStats({
       mode: state.gameType,
       score: finalScore,
       roi,
       rankLabel: isBankrupt ? '破産' : `ランク${rank}`,
-      titleName: titleInfo.name,
+      titleName,
       trades: state.trades,
       maxWin: state.maxWin,
       isBankrupt,
-      isMultiWin: false,
       dailyKey: state.dailyDateKey,
     });
 
-    const prevBest = loadBest();
-    const isSoloNewRecord = !isBankrupt && finalScore > INITIAL_CAPITAL && (prevBest === null || finalScore > prevBest);
-    if (isSoloNewRecord) saveBest(finalScore);
-
     if (isDaily) {
-      el.recordPill.textContent = isDailyNewRecord ? `DAILY BEST • ${state.dailyDateKey}` : `DAILY • ${state.dailyDateKey}`;
+      el.recordPill.textContent = `DAILY • ${state.dailyDateKey}`;
       el.recordPill.classList.remove('hidden');
     } else {
       el.recordPill.textContent = 'NEW RECORD';
@@ -6449,15 +6492,15 @@
     el.resReactionBar.classList.add('hidden');
     el.resWaitNote.classList.add('hidden');
     el.resLobbyBtn.classList.add('hidden');
-    el.retryBtn.classList.remove('hidden');
-    el.retryBtn.textContent = isDaily ? '今日の相場に再挑戦' : 'もう一度';
+    // デイリーチャレンジは1日1回限定のため再挑戦ボタンを非表示
+    el.retryBtn.classList.toggle('hidden', isDaily);
+    el.retryBtn.textContent = 'もう一度';
     el.resTitleBtn.textContent = 'タイトルへ';
 
     el.resRank.textContent = rank;
     el.resRank.style.color = rankColor;
-    el.resTitleName.textContent = `【${titleInfo.name}】`;
-    el.resTitleDesc.textContent = titleInfo.desc;
-    el.resTitleBox.classList.remove('hidden');
+    el.resTitleTag.textContent = `【${titleName}】`;
+    el.resTitleTag.classList.remove('hidden');
     el.resEquity.textContent = fmtYen(finalScore);
     const roiStr = Math.abs(roi) < 0.05 ? '0.0' : roi.toFixed(1);
     const roiSign = roi >= 0.05 ? '+' : '';
@@ -6468,7 +6511,7 @@
     state.lastShareText = buildShareText({
       mode: state.gameType,
       rankLabel: isBankrupt ? '破産' : `ランク${rank}`,
-      titleName: titleInfo.name,
+      titleName,
       finalScore,
       roiSign,
       roiStr,
@@ -6476,9 +6519,8 @@
       maxWin: state.maxWin,
       dailyKey: state.dailyDateKey,
     });
-    el.shareCopyBtn.textContent = '📋 結果をコピー';
+    el.shareCopyLabel.textContent = '結果をコピー';
 
-    // リザルト裏の背景相場は通常ランダムへ戻す
     state.rng = Math.random;
     updateTitleBest();
     updateDailyButtonLabel();
@@ -6602,25 +6644,17 @@
     const isHidden = el.audioPanel.classList.contains('hidden');
     setAudioPanelOpen(isHidden);
   });
-  el.audioCloseBtn.addEventListener('click', closeAudioPanel);
   document.addEventListener('click', (e) => {
     if (!el.audioPanel.classList.contains('hidden') &&
+        e.target &&
         !el.audioPanel.contains(e.target) &&
         !el.audioBtn.contains(e.target)) {
       closeAudioPanel();
     }
   });
-  el.bgmToggle.addEventListener('click', () => {
-    SFX.init();
-    BGM.enabled = !BGM.enabled;
-    SFX.syncGains();
-    saveAudioPrefs();
-    syncAudioUi();
-  });
   el.bgmVolRange.addEventListener('input', () => {
     SFX.init();
     BGM.volume = Math.max(0, Math.min(1, Number(el.bgmVolRange.value) / 100));
-    if (BGM.volume > 0 && !BGM.enabled) BGM.enabled = true;
     SFX.syncGains();
     saveAudioPrefs();
     syncAudioUi();
@@ -6639,11 +6673,11 @@
     syncAudioUi();
   });
 
-  // リアクションボタン配線（待機ルーム・観戦中・リザルト共通）
+  // リアクションボタン配線（観戦中・マルチリザルト）
   document.querySelectorAll('[data-reaction-bar] .react-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
       if (e.detail > 0) btn.blur();
-      sendReaction(btn.dataset.emoji);
+      sendReaction(btn.dataset.react);
     });
   });
 
@@ -6660,11 +6694,11 @@
   el.shareCopyBtn.addEventListener('click', () => {
     if (!state.lastShareText) return;
     copyText(state.lastShareText).then(() => {
-      el.shareCopyBtn.textContent = '✓ コピーしました！';
+      el.shareCopyLabel.textContent = 'コピーしました';
       if (mp.shareCopyTimer) clearTimeout(mp.shareCopyTimer);
       mp.shareCopyTimer = setTimeout(() => {
         mp.shareCopyTimer = null;
-        el.shareCopyBtn.textContent = '📋 結果をコピー';
+        el.shareCopyLabel.textContent = '結果をコピー';
       }, 1800);
     }).catch(() => {});
   });
@@ -6723,6 +6757,13 @@
     if (mp.peer || mp.hostRoom) disconnectMulti(true, true);
   });
 
+  document.addEventListener('visibilitychange', () => {
+    SFX.syncGains();
+    if (!document.hidden && state.mode === 'title') {
+      updateDailyButtonLabel();
+    }
+  });
+
   el.mpStartMatchBtn.addEventListener('click', () => {
     SFX.init();
     mpSend({ type: 'start_match' });
@@ -6737,9 +6778,7 @@
     if (state.gameType === 'multi') {
       SFX.init();
       mpSend({ type: 'start_match' });
-    } else if (state.gameType === 'daily') {
-      startGame('daily');
-    } else {
+    } else if (state.gameType === 'solo') {
       startGame('solo');
     }
   });
@@ -6808,6 +6847,7 @@
 
     if (state.mode === 'title') {
       if (!el.statsOverlay.classList.contains('hidden')) return;
+      if (!el.audioPanel.classList.contains('hidden')) return;
       if (activeTag === 'BUTTON' && isConfirmKey) return;
       if (isConfirmKey) {
         e.preventDefault();
@@ -6821,10 +6861,10 @@
         if (performance.now() < state.resultReadyAt) e.preventDefault();
         return;
       }
-      if (isConfirmKey && (state.gameType === 'solo' || state.gameType === 'daily')) {
+      if (isConfirmKey && state.gameType === 'solo') {
         if (performance.now() < state.resultReadyAt) return;
         e.preventDefault();
-        startGame(state.gameType);
+        startGame('solo');
       }
       return;
     }
