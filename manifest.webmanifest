@@ -1,0 +1,26 @@
+{
+  "name": "60s TRADE",
+  "short_name": "60s TRADE",
+  "description": "1分間で資産¥1,000,000を増やせ！ソロ・デイリー・最大8人オンライン対戦対応のトレードゲーム。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#06080d",
+  "theme_color": "#06080d",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
