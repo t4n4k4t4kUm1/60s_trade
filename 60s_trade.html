@@ -1846,7 +1846,7 @@
         <div class="title-sub-grid">
           <button type="button" class="cta-btn-daily" id="dailyBtn">
             <span>デイリー</span>
-            <span class="daily-sub mono" id="dailySub">1日1回</span>
+            <span class="daily-sub mono" id="dailySub">共通相場</span>
           </button>
           <button type="button" class="cta-btn-secondary" id="multiBtn">
             <span>マルチプレイ</span>
@@ -2006,7 +2006,6 @@
   const BEST_KEY = 'trade_60s_best_v3';
   const NAME_KEY = 'trade_60s_name_v1';
   const STATS_KEY = 'trade_60s_stats_v1';
-  const DAILY_PLAYED_KEY = 'trade_60s_daily_played_v1';
   const AUDIO_KEY = 'trade_60s_audio_v1';
   const PEER_PREFIX = 't60s-v1-';
   const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -2592,25 +2591,6 @@
     return '授業料の支払い';
   }
 
-  function hasPlayedDailyToday() {
-    const today = getTodayKey();
-    try {
-      if (localStorage.getItem(DAILY_PLAYED_KEY) === today) return true;
-    } catch {}
-    const stats = loadStats();
-    return !!stats.dailyBest[today];
-  }
-
-  function markDailyStarted(dailyKey) {
-    if (!dailyKey) return;
-    try { localStorage.setItem(DAILY_PLAYED_KEY, dailyKey); } catch {}
-    const stats = loadStats();
-    if (!stats.dailyBest[dailyKey]) {
-      stats.dailyBest[dailyKey] = { score: 0, rank: '途中終了', title: '途中終了', completed: false };
-      saveStats(stats);
-    }
-  }
-
   function recordMatchStats({ mode, score, roi, rankLabel, titleName, trades, maxWin, isBankrupt, dailyKey }) {
     const stats = loadStats();
     stats.plays += 1;
@@ -2622,9 +2602,10 @@
     if (maxWin > stats.bestSingleWin) stats.bestSingleWin = Math.round(maxWin);
 
     if (mode === 'daily' && dailyKey) {
-      // 1日1回：勝敗・破産に関わらず本日の結果として確定保存
-      try { localStorage.setItem(DAILY_PLAYED_KEY, dailyKey); } catch {}
-      stats.dailyBest[dailyKey] = { score, rank: rankLabel, title: titleName, completed: true };
+      const prev = stats.dailyBest[dailyKey];
+      if (!prev || score > prev.score) {
+        stats.dailyBest[dailyKey] = { score, rank: rankLabel, title: titleName };
+      }
     }
 
     const now = new Date();
@@ -2647,13 +2628,8 @@
     const today = getTodayKey();
     const stats = loadStats();
     const rec = stats.dailyBest[today];
-    if (hasPlayedDailyToday()) {
-      el.dailyBtn.disabled = true;
-      el.dailySub.textContent = rec && rec.completed ? `本日済 ${fmtYen(rec.score)}` : '本日プレイ済';
-    } else {
-      el.dailyBtn.disabled = false;
-      el.dailySub.textContent = `${today} / 1日1回`;
-    }
+    el.dailyBtn.disabled = false;
+    el.dailySub.textContent = rec ? `BEST ${fmtYen(rec.score)}` : today;
   }
 
   // =========================================================
@@ -6268,9 +6244,8 @@
 
     const today = getTodayKey();
     const dailyRec = stats.dailyBest[today];
-    const playedToday = hasPlayedDailyToday();
-    el.statsDailyLabel.textContent = playedToday
-      ? (dailyRec && dailyRec.completed ? `本日DAILY: ${fmtYen(dailyRec.score)}` : '本日DAILY: プレイ済')
+    el.statsDailyLabel.textContent = dailyRec
+      ? `本日DAILY: BEST ${fmtYen(dailyRec.score)}`
       : '本日DAILY: 未挑戦';
 
     el.statsHistoryList.textContent = '';
@@ -6340,10 +6315,6 @@
   function startGame(modeType = 'solo') {
     if (state.mode === 'playing' || state.mode === 'countdown') return;
     const isDaily = modeType === 'daily';
-    if (isDaily && hasPlayedDailyToday()) {
-      updateDailyButtonLabel();
-      return;
-    }
 
     stopTutorial();
     closeAudioPanel();
@@ -6354,10 +6325,6 @@
 
     state.gameType = isDaily ? 'daily' : 'solo';
     state.dailyDateKey = isDaily ? getTodayKey() : '';
-    if (isDaily) {
-      markDailyStarted(state.dailyDateKey);
-      updateDailyButtonLabel();
-    }
     state.rng = isDaily
       ? createMulberry32(hashSeed(`60s-trade-daily-${state.dailyDateKey}`))
       : Math.random;
@@ -6492,8 +6459,7 @@
     el.resReactionBar.classList.add('hidden');
     el.resWaitNote.classList.add('hidden');
     el.resLobbyBtn.classList.add('hidden');
-    // デイリーチャレンジは1日1回限定のため再挑戦ボタンを非表示
-    el.retryBtn.classList.toggle('hidden', isDaily);
+    el.retryBtn.classList.remove('hidden');
     el.retryBtn.textContent = 'もう一度';
     el.resTitleBtn.textContent = 'タイトルへ';
 
@@ -6778,8 +6744,8 @@
     if (state.gameType === 'multi') {
       SFX.init();
       mpSend({ type: 'start_match' });
-    } else if (state.gameType === 'solo') {
-      startGame('solo');
+    } else if (state.gameType === 'solo' || state.gameType === 'daily') {
+      startGame(state.gameType);
     }
   });
 
@@ -6861,10 +6827,10 @@
         if (performance.now() < state.resultReadyAt) e.preventDefault();
         return;
       }
-      if (isConfirmKey && state.gameType === 'solo') {
+      if (isConfirmKey && (state.gameType === 'solo' || state.gameType === 'daily')) {
         if (performance.now() < state.resultReadyAt) return;
         e.preventDefault();
-        startGame('solo');
+        startGame(state.gameType);
       }
       return;
     }
