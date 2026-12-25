@@ -7924,14 +7924,30 @@
         BGM.setUrgent(false);
       }
 
+      const SOLO_RANK_TIERS = [
+        { min: 1_000_000_000_000, rank: 'SS', rankColor: '#fef08a' },
+        { min: 500_000_000_000, rank: 'S+', rankColor: '#fde047' },
+        { min: 250_000_000_000, rank: 'S', rankColor: '#fde047' },
+        { min: 100_000_000_000, rank: 'S-', rankColor: '#fde047' },
+        { min: 40_000_000_000, rank: 'A+', rankColor: '#34d399' },
+        { min: 15_000_000_000, rank: 'A', rankColor: '#34d399' },
+        { min: 5_000_000_000, rank: 'A-', rankColor: '#34d399' },
+        { min: 2_000_000_000, rank: 'B+', rankColor: '#38bdf8' },
+        { min: 800_000_000, rank: 'B', rankColor: '#38bdf8' },
+        { min: 300_000_000, rank: 'B-', rankColor: '#38bdf8' },
+        { min: 100_000_000, rank: 'C+', rankColor: '#a78bfa' },
+        { min: 50_000_000, rank: 'C', rankColor: '#a78bfa' },
+        { min: 20_000_000, rank: 'C-', rankColor: '#a78bfa' },
+        { min: 8_000_000, rank: 'D+', rankColor: '#cbd5e1' },
+        { min: 3_000_000, rank: 'D', rankColor: '#cbd5e1' },
+      ];
+
       function evaluateSoloRank(finalScore, isBankrupt) {
         if (isBankrupt) return { rank: '破産', rankColor: '#f43f5e' };
-        if (finalScore >= 1_000_000_000_000) return { rank: 'SS', rankColor: '#fef08a' };
-        if (finalScore >= 100_000_000_000) return { rank: 'S', rankColor: '#fde047' };
-        if (finalScore >= 5_000_000_000) return { rank: 'A', rankColor: '#34d399' };
-        if (finalScore >= 300_000_000) return { rank: 'B', rankColor: '#38bdf8' };
-        if (finalScore >= 20_000_000) return { rank: 'C', rankColor: '#a78bfa' };
-        if (finalScore > INITIAL_CAPITAL) return { rank: 'D', rankColor: '#cbd5e1' };
+        for (const tier of SOLO_RANK_TIERS) {
+          if (finalScore >= tier.min) return { rank: tier.rank, rankColor: tier.rankColor };
+        }
+        if (finalScore > INITIAL_CAPITAL) return { rank: 'D-', rankColor: '#cbd5e1' };
         return { rank: 'E', rankColor: '#fb923c' };
       }
 
