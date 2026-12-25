@@ -672,6 +672,11 @@
       text-shadow: 0 0 36px currentColor;
     }
 
+    .rank-badge.rank-ss {
+      letter-spacing: 0.04em;
+      text-shadow: 0 0 18px rgba(254, 240, 138, 0.92), 0 0 44px rgba(245, 158, 11, 0.72);
+    }
+
     .record-pill {
       display: inline-block;
       padding: 3px 12px;
@@ -6693,6 +6698,7 @@
         el.recordPill.textContent = 'WINNER';
         el.resRank.textContent = rankLabel;
         el.resRank.style.color = badgeColor;
+        el.resRank.classList.remove('rank-ss');
         el.resTitleTag.textContent = `【${titleName}】`;
         el.resTitleTag.classList.remove('hidden');
         el.resEquity.textContent = fmtYen(finalScore);
@@ -7918,6 +7924,17 @@
         BGM.setUrgent(false);
       }
 
+      function evaluateSoloRank(finalScore, isBankrupt) {
+        if (isBankrupt) return { rank: '破産', rankColor: '#f43f5e' };
+        if (finalScore >= 1_000_000_000_000) return { rank: 'SS', rankColor: '#fef08a' };
+        if (finalScore >= 100_000_000_000) return { rank: 'S', rankColor: '#fde047' };
+        if (finalScore >= 5_000_000_000) return { rank: 'A', rankColor: '#34d399' };
+        if (finalScore >= 300_000_000) return { rank: 'B', rankColor: '#38bdf8' };
+        if (finalScore >= 20_000_000) return { rank: 'C', rankColor: '#a78bfa' };
+        if (finalScore > INITIAL_CAPITAL) return { rank: 'D', rankColor: '#cbd5e1' };
+        return { rank: 'E', rankColor: '#fb923c' };
+      }
+
       function endGame(bankrupt, alreadyPlayedStopLoss = false) {
         if (state.mode !== 'playing' || (state.gameType !== 'solo' && state.gameType !== 'daily')) return;
         BGM.stop();
@@ -7951,16 +7968,7 @@
         state.equityHistory.push(finalScore);
         const roi = ((finalScore - INITIAL_CAPITAL) / INITIAL_CAPITAL) * 100;
 
-        let rank = 'C', rankColor = '#94a3b8';
-        if (isBankrupt) {
-          rank = '破産'; rankColor = '#f43f5e';
-        } else if (finalScore >= 2_500_000) {
-          rank = 'S'; rankColor = '#fde047';
-        } else if (finalScore >= 1_500_000) {
-          rank = 'A'; rankColor = '#34d399';
-        } else if (finalScore >= 1_050_000) {
-          rank = 'B'; rankColor = '#38bdf8';
-        }
+        const { rank, rankColor } = evaluateSoloRank(finalScore, isBankrupt);
 
         const titleName = evaluateTitle({
           finalScore,
@@ -8004,6 +8012,7 @@
 
         el.resRank.textContent = rank;
         el.resRank.style.color = rankColor;
+        el.resRank.classList.toggle('rank-ss', rank === 'SS');
         el.resTitleTag.textContent = `【${titleName}】`;
         el.resTitleTag.classList.remove('hidden');
         el.resEquity.textContent = fmtYen(finalScore);
