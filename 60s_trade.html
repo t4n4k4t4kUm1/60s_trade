@@ -408,6 +408,40 @@
       pointer-events: none;
     }
 
+    /* スプレッド表示バー（レバレッジバー直上の極薄ステータス） */
+    .spread-bar {
+      pointer-events: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 3px 11px;
+      border-radius: 999px;
+      background: rgba(6, 8, 13, 0.74);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: rgba(148, 163, 184, 0.88);
+      font-family: var(--font-num-sm);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease, opacity 0.16s ease;
+    }
+
+    .spread-bar.wide {
+      color: #fde68a;
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(30, 22, 8, 0.86);
+    }
+
+    .spread-bar.hidden {
+      display: none;
+    }
+
+    .spread-sep {
+      opacity: 0.4;
+    }
+
     /* レバレッジ・セグメントバー（下の売買ボタンと幅・造形を統一） */
     .lev-pills {
       pointer-events: auto;
@@ -2649,16 +2683,21 @@
       }
 
       .bottom-controls {
-        gap: 4px;
+        gap: 3px;
+      }
+
+      .spread-bar {
+        padding: 2px 9px;
+        font-size: 10px;
       }
 
       .lev-btn {
-        height: 28px;
-        font-size: 11.5px;
+        height: 26px;
+        font-size: 11px;
       }
 
       .trade-btn {
-        padding: 8px 14px;
+        padding: 7px 14px;
       }
 
       .btn-close {
@@ -2668,39 +2707,39 @@
       .tut-panel {
         left: max(14px, env(safe-area-inset-left));
         transform: none;
-        top: max(62px, calc(env(safe-area-inset-top) + 54px));
-        width: min(312px, 46vw);
-        max-height: calc(100dvh - 158px);
-        padding: 9px 11px;
-        gap: 5px;
+        top: max(58px, calc(env(safe-area-inset-top) + 50px));
+        width: min(316px, 47vw);
+        max-height: calc(100dvh - 182px);
+        padding: 7px 10px;
+        gap: 4px;
       }
 
       .tut-panel.with-news {
-        top: max(62px, calc(env(safe-area-inset-top) + 54px));
-        max-height: calc(100dvh - 158px);
+        top: max(58px, calc(env(safe-area-inset-top) + 50px));
+        max-height: calc(100dvh - 182px);
       }
 
       .tut-head {
-        padding-bottom: 5px;
+        padding-bottom: 4px;
       }
 
       .tut-title {
-        font-size: 13.5px;
+        font-size: 13px;
       }
 
       .tut-body {
-        font-size: 11.5px;
-        line-height: 1.4;
+        font-size: 11px;
+        line-height: 1.35;
       }
 
       .tut-mission {
-        padding: 6px 9px;
-        font-size: 11px;
+        padding: 5px 8px;
+        font-size: 10.5px;
       }
 
       .tut-btn {
-        padding: 5px 11px;
-        font-size: 11px;
+        padding: 4px 10px;
+        font-size: 10.5px;
       }
     }
   </style>
@@ -2778,6 +2817,12 @@
     </div>
 
     <div class="bottom-controls dimmed" id="bottomControls" aria-hidden="true" inert>
+      <div class="spread-bar mono" id="spreadBar" aria-live="off">
+        <span id="spreadLabel">SPREAD 0.06%</span>
+        <span class="spread-sep" aria-hidden="true">•</span>
+        <span id="spreadCost">約定コスト -0.6%</span>
+      </div>
+
       <div class="lev-pills" id="levPills" role="group" aria-label="レバレッジ選択">
         <button type="button" class="lev-btn" data-lev="1" aria-pressed="false">×1<span
             class="lev-key">1</span></button>
@@ -3050,6 +3095,8 @@
       const GAME_DURATION = 60.0;
       const LIQ_LOSS_RATIO = 0.85;
       const BANKRUPT_LIMIT = 1_000;
+      const BASE_SPREAD_RATE = 0.0006;    // 通常スプレッド 0.06%（×100 で -6.0%）
+      const NEWS_SPREAD_MULTIPLIER = 2.0; // ニュース速報・衝撃中は 2 倍（0.12%）
       const MAX_POINTS = 260;
       const FIXED_DT = 1 / 60;
       const ENTRY_CLOSE_GUARD_MS = 280;
@@ -3375,6 +3422,9 @@
         iconSoundOn: document.getElementById('iconSoundOn'),
         iconSoundOff: document.getElementById('iconSoundOff'),
         bottomControls: document.getElementById('bottomControls'),
+        spreadBar: document.getElementById('spreadBar'),
+        spreadLabel: document.getElementById('spreadLabel'),
+        spreadCost: document.getElementById('spreadCost'),
         levPills: document.getElementById('levPills'),
         entryRow: document.getElementById('entryRow'),
         closeRow: document.getElementById('closeRow'),
@@ -3452,6 +3502,7 @@
         position: null, // { side: 1|-1, entry, qty, margin, lev, liqPrice, entryTick }
         mpBankrupt: false,
         mpBankruptSoundPlayed: false,
+        mpSpreadWide: false,
         mpOrderPendingUntil: 0,
         mpCountdownLastSec: 4,
 
@@ -3512,6 +3563,7 @@
         closePnlText: '',
         closeBtnTone: '',
         dangerOpacity: '',
+        spreadKey: '',
       };
 
       function resetHudCache() {
@@ -3524,6 +3576,7 @@
         hudCache.closePnlText = '';
         hudCache.closeBtnTone = '';
         hudCache.dangerOpacity = '';
+        hudCache.spreadKey = '';
       }
 
       // =========================================================
@@ -4100,7 +4153,7 @@
 
         let ctrlTop = viewH - 120;
         let foundTop = Infinity;
-        for (const node of [el.levPills, el.entryRow, el.closeRow]) {
+        for (const node of [el.spreadBar, el.levPills, el.entryRow, el.closeRow]) {
           if (!node || node.classList.contains('hidden')) continue;
           const r = node.getBoundingClientRect();
           if (r && r.height > 0 && r.top > 0) foundTop = Math.min(foundTop, r.top);
@@ -4350,6 +4403,39 @@
       // =========================================================
       // トレード計算・操作
       // =========================================================
+      function isSpreadWide() {
+        if (state.gameType === 'multi') return !!state.mpSpreadWide;
+        if (state.mode === 'tutorial' && !tut.freeMarket) {
+          return el.newsWrap.classList.contains('show');
+        }
+        return !!(state.activeNews || state.newsShockTimer > 0);
+      }
+
+      function getCurrentSpreadRate() {
+        return isSpreadWide() ? BASE_SPREAD_RATE * NEWS_SPREAD_MULTIPLIER : BASE_SPREAD_RATE;
+      }
+
+      function getSpreadEntryPrice(price, side, spreadRate = getCurrentSpreadRate()) {
+        return Math.max(0.01, price * (1 + side * spreadRate));
+      }
+
+      function updateSpreadUi() {
+        const wide = isSpreadWide();
+        const spreadPct = getCurrentSpreadRate() * 100;
+        const lev = state.leverage;
+        const key = `${wide ? 1 : 0}:${lev}`;
+        if (hudCache.spreadKey === key) return;
+        hudCache.spreadKey = key;
+
+        const costPct = spreadPct * lev;
+        const costStr = costPct < 1 ? costPct.toFixed(2).replace(/0$/, '') : costPct.toFixed(1);
+        el.spreadBar.classList.toggle('wide', wide);
+        el.spreadLabel.textContent = wide
+          ? `速報 SPREAD ×2 (${spreadPct.toFixed(2)}%)`
+          : `SPREAD ${spreadPct.toFixed(2)}%`;
+        el.spreadCost.textContent = `約定コスト -${costStr}%`;
+      }
+
       function getPnl() {
         if (!state.position) return 0;
         const p = state.position;
@@ -4369,6 +4455,7 @@
           b.classList.toggle('active', isActive);
           b.setAttribute('aria-pressed', String(isActive));
         });
+        updateSpreadUi();
       }
 
       function setLeverage(lev) {
@@ -4396,12 +4483,13 @@
         }
         const margin = state.balance;
         const lev = state.leverage;
-        const qty = (margin * lev) / state.price;
-        const liqPrice = Math.max(0.01, state.price * (1 - side * (LIQ_LOSS_RATIO / lev)));
+        const entryPrice = getSpreadEntryPrice(state.price, side);
+        const qty = (margin * lev) / entryPrice;
+        const liqPrice = Math.max(0.01, entryPrice * (1 - side * (LIQ_LOSS_RATIO / lev)));
 
         state.position = {
           side,
-          entry: state.price,
+          entry: entryPrice,
           qty,
           margin,
           lev,
@@ -4414,7 +4502,7 @@
           if (lev > state.matchMetrics.maxLevUsed) state.matchMetrics.maxLevUsed = lev;
           if (lev >= 100) state.matchMetrics.lev100Count++;
         }
-        addTradeMarker(state.position.entryTick, state.price, side > 0 ? 'buy' : 'sell');
+        addTradeMarker(state.position.entryTick, entryPrice, side > 0 ? 'buy' : 'sell');
 
         SFX.entry();
         Haptics.entry();
@@ -4514,6 +4602,7 @@
 
       function syncControls() {
         const hasPos = !!state.position;
+        el.spreadBar.classList.toggle('hidden', hasPos);
         el.levPills.classList.toggle('hidden', hasPos);
         el.entryRow.classList.toggle('hidden', hasPos);
         el.closeRow.classList.toggle('hidden', !hasPos);
@@ -4848,6 +4937,35 @@
         const tagX = W - tagW - 10;
         const tagY = headY - tagH / 2;
 
+        // 未保有時：現在価格周囲にスプレッド帯（買値／売値幅）を可視化
+        if (isActiveScene && !state.position && tagX - 6 > headX + 10) {
+          const spRate = getCurrentSpreadRate();
+          const askY = botY - (state.price * (1 + spRate) - vMin) * invSpan;
+          const bidY = botY - (state.price * (1 - spRate) - vMin) * invSpan;
+          const bandTop = Math.max(topY, Math.min(askY, bidY));
+          const bandBot = Math.min(botY, Math.max(askY, bidY));
+          if (bandBot - bandTop >= 1) {
+            const bandLeft = headX + 6;
+            const bandW = tagX - 6 - bandLeft;
+            const wide = isSpreadWide();
+            ctx.save();
+            ctx.fillStyle = wide ? 'rgba(245, 158, 11, 0.14)' : 'rgba(56, 189, 248, 0.1)';
+            ctx.fillRect(bandLeft, bandTop, bandW, bandBot - bandTop);
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = 'rgba(16, 185, 129, 0.42)';
+            ctx.beginPath();
+            ctx.moveTo(bandLeft, bandTop);
+            ctx.lineTo(tagX - 6, bandTop);
+            ctx.stroke();
+            ctx.strokeStyle = 'rgba(244, 63, 94, 0.42)';
+            ctx.beginPath();
+            ctx.moveTo(bandLeft, bandBot);
+            ctx.lineTo(tagX - 6, bandBot);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
         // 右側スペースへの薄いガイド線（狭幅で逆転しないよう余白がある場合のみ描画）
         if (tagX - 6 > headX + 10) {
           ctx.save();
@@ -5004,6 +5122,7 @@
           }
           setDangerOpacity('0');
         }
+        updateSpreadUi();
       }
 
       // =========================================================
@@ -5384,6 +5503,12 @@
           this._sendTo(p, { type: 'lev_updated', lev });
         }
 
+        getCurrentSpreadRate() {
+          return (this.activeNews || this.newsShockTimer > 0)
+            ? BASE_SPREAD_RATE * NEWS_SPREAD_MULTIPLIER
+            : BASE_SPREAD_RATE;
+        }
+
         handleOpenPosition(playerId, side) {
           if (this.status !== 'playing') return;
           const p = this.players.get(playerId);
@@ -5392,12 +5517,13 @@
 
           const margin = p.balance;
           const lev = p.leverage;
-          const qty = (margin * lev) / this.price;
-          const liqPrice = Math.max(0.01, this.price * (1 - side * (LIQ_LOSS_RATIO / lev)));
+          const entryPrice = getSpreadEntryPrice(this.price, side, this.getCurrentSpreadRate());
+          const qty = (margin * lev) / entryPrice;
+          const liqPrice = Math.max(0.01, entryPrice * (1 - side * (LIQ_LOSS_RATIO / lev)));
 
           p.position = {
             side,
-            entry: this.price,
+            entry: entryPrice,
             qty,
             margin,
             lev,
@@ -5686,6 +5812,7 @@
                 type: 'tick',
                 timeLeft: this.timeLeft,
                 price: this.price,
+                spreadWide: !!(this.activeNews || this.newsShockTimer > 0),
                 points: this.pendingPoints.splice(0),
                 leaderboard: this.buildLeaderboard(),
               });
@@ -6770,6 +6897,7 @@
             state.mode = 'countdown';
             state.mpBankrupt = false;
             state.mpBankruptSoundPlayed = false;
+            state.mpSpreadWide = false;
             state.mpOrderPendingUntil = 0;
             state.timeLeft = GAME_DURATION;
             state.lastTickSec = 11;
@@ -6846,6 +6974,7 @@
             state.mode = 'playing';
             state.timeLeft = msg.timeLeft;
             state.lastTickSec = 11;
+            state.mpSpreadWide = false;
             state.mpOrderPendingUntil = 0;
             setMpHudVisibility(el.countdownOverlay, false);
             SFX.entry();
@@ -6862,6 +6991,7 @@
             if (state.gameType !== 'multi' || state.mode !== 'playing') return;
             applyServerPoints(msg.points, msg.price);
             state.timeLeft = msg.timeLeft;
+            if (typeof msg.spreadWide === 'boolean') state.mpSpreadWide = msg.spreadWide;
             const isUrgent = state.timeLeft <= 10 && state.timeLeft > 0;
             BGM.setUrgent(isUrgent);
             if (isUrgent) {
@@ -6881,12 +7011,15 @@
           case 'news':
             if (state.gameType !== 'multi' || state.mode !== 'playing') return;
             if (msg.stage === 'warn') {
+              state.mpSpreadWide = true;
               el.newsPill.className = 'news-pill warn';
               el.newsPill.textContent = msg.text;
               el.newsWrap.classList.add('show');
               el.liveBoard.classList.add('with-news');
               SFX.newsWarn();
+              updateSpreadUi();
             } else if (msg.stage === 'impact') {
+              state.mpSpreadWide = true;
               el.newsPill.className = `news-pill ${msg.dir > 0 ? 'bull' : 'bear'}`;
               el.newsPill.textContent = msg.text;
               el.newsWrap.classList.add('show');
@@ -6895,8 +7028,11 @@
               SFX.newsHit(msg.dir);
               Haptics.newsHit();
               triggerShake();
+              updateSpreadUi();
             } else {
+              state.mpSpreadWide = false;
               hideNews();
+              updateSpreadUi();
             }
             break;
 
@@ -7032,15 +7168,15 @@
           return [
             { k: '売買', v: '買い / 売り / 決済をタップ' },
             { k: '倍率', v: '×1〜×100 をタップで切替' },
-            { k: '速報', v: '緑＝急騰 / 赤＝急落' },
-            { k: '破産', v: '残高 ¥1,000 未満' },
+            { k: 'コスト', v: 'スプレッド 0.06%（速報2倍）' },
+            { k: '速報・破産', v: '緑急騰・赤急落 / ¥1,000未満' },
           ];
         }
         return [
           { k: '売買', v: 'W 買 / S 売 / SPACE 決済' },
           { k: '倍率', v: '1〜4 キーで ×1〜×100' },
-          { k: '速報', v: '緑＝急騰 / 赤＝急落' },
-          { k: '破産', v: '残高 ¥1,000 未満' },
+          { k: 'コスト', v: 'スプレッド 0.06%（速報2倍）' },
+          { k: '速報・破産', v: '緑急騰・赤急落 / ¥1,000未満' },
         ];
       }
 
@@ -7083,6 +7219,7 @@
         el.buyBtn.classList.remove('tut-highlight', 'tut-dim');
         el.sellBtn.classList.remove('tut-highlight', 'tut-dim');
         el.closeBtn.classList.remove('tut-highlight', 'tut-dim');
+        el.spreadBar.classList.remove('tut-dim');
         el.levPills.classList.remove('tut-highlight', 'tut-dim');
         el.levPills.querySelectorAll('.lev-btn').forEach(b => b.classList.remove('tut-highlight', 'tut-dim'));
         el.tutNextBtn.classList.remove('tut-highlight');
@@ -7099,6 +7236,7 @@
           el.buyBtn.classList.add('tut-dim');
           el.sellBtn.classList.add('tut-dim');
           el.closeBtn.classList.add('tut-dim');
+          el.spreadBar.classList.add('tut-dim');
           el.levPills.classList.add('tut-dim');
           if (act === 'next') el.tutNextBtn.classList.add('tut-highlight');
           return;
@@ -7358,11 +7496,11 @@
           case '1_close': {
             if (!seamless || !state.position) {
               seedTutorialWave(u => 98.4 + Math.max(0, u - 0.55) * (1.6 / 0.45) + Math.sin(u * Math.PI * 5) * 0.08);
-              setTutorialPresetPosition(1, 10, 100.0, 1);
+              setTutorialPresetPosition(1, 10, getSpreadEntryPrice(100.0, 1, BASE_SPREAD_RATE), 1);
             }
             setTutorialCard({
               title: '1. 増えたら「決済」で確定',
-              body: ['建値（白い破線）より上に行くと ', { cls: 'tut-em-bull', text: '緑のプラス' }, ' になります。下がる前に利益を確定しましょう。'],
+              body: ['買い直後は少し不利な価格（スプレッド）から始まります。建値（白い破線）より上で ', { cls: 'tut-em-bull', text: '緑のプラス' }, ' になるので利益を確定しましょう。'],
               mission: `▶ 「決済」${tutKey('SPACE')}を押す`,
             });
             playTutorialSegment(102.4, 1.3, 0.07, () => {
@@ -7375,8 +7513,9 @@
 
           case '1_done': {
             if (!seamless) {
-              state.balance = 1_240_000;
-              seedTutorialDoneWave(98.4, 100.0, 102.4, 1, 'close_win');
+              const entry = getSpreadEntryPrice(100.0, 1, BASE_SPREAD_RATE);
+              state.balance = Math.round(INITIAL_CAPITAL + (102.4 - entry) * ((INITIAL_CAPITAL * 10) / entry));
+              seedTutorialDoneWave(98.4, entry, 102.4, 1, 'close_win');
             }
             tut.paused = true;
             tut.expectedAction = 'next';
@@ -7408,7 +7547,7 @@
           case '2_close': {
             if (!seamless || !state.position) {
               seedTutorialWave(u => 101.8 + Math.sin(u * Math.PI * 2) * 0.25 - Math.max(0, u - 0.65) * (1.4 / 0.35));
-              setTutorialPresetPosition(-1, 10, 100.4, 1);
+              setTutorialPresetPosition(-1, 10, getSpreadEntryPrice(100.4, -1, BASE_SPREAD_RATE), 1);
             }
             setTutorialCard({
               title: '2. 下がったら「決済」',
@@ -7425,8 +7564,9 @@
 
           case '2_done': {
             if (!seamless) {
-              state.balance = 1_219_124;
-              seedTutorialDoneWave(101.8, 100.4, 98.2, -1, 'close_win');
+              const entry = getSpreadEntryPrice(100.4, -1, BASE_SPREAD_RATE);
+              state.balance = Math.round(INITIAL_CAPITAL + (entry - 98.2) * ((INITIAL_CAPITAL * 10) / entry));
+              seedTutorialDoneWave(101.8, entry, 98.2, -1, 'close_win');
             }
             tut.paused = true;
             tut.expectedAction = 'next';
@@ -7446,7 +7586,7 @@
             seedTutorialWave(u => 99.9 + Math.sin(u * Math.PI * 4) * 0.14 + u * 0.1);
             setTutorialCard({
               title: '3. 高倍率と赤い線（LC）',
-              body: ['倍率を上げると損益が激変します。まず ', { cls: 'tut-em-cyan', text: '×50' }, ' を選びましょう。'],
+              body: ['倍率を上げると損益もスプレッドの重みも大きくなります。まず ', { cls: 'tut-em-cyan', text: '×50' }, ' を選びましょう。'],
               mission: `▶ レバレッジ ×50${tutKey('キー 3')}を押す`,
             });
             syncTutorialControls();
@@ -7473,7 +7613,7 @@
           case '3_close': {
             if (!seamless || !state.position) {
               seedTutorialWave(u => 99.9 + Math.sin(u * Math.PI * 4) * 0.14 + u * 0.1);
-              setTutorialPresetPosition(1, 50, 100.0, 1);
+              setTutorialPresetPosition(1, 50, getSpreadEntryPrice(100.0, 1, BASE_SPREAD_RATE), 1);
             }
             setTutorialCard({
               title: '3. LC に触れる前に逃げる！',
@@ -7491,8 +7631,10 @@
 
           case '3_done': {
             if (!seamless) {
-              state.balance = 473_000;
-              seedTutorialDoneWave(99.9, 100.0, 98.95, 1, 'close_loss');
+              const entry = getSpreadEntryPrice(100.0, 1, BASE_SPREAD_RATE);
+              const stopPrice = entry * (1 - 0.62 * (LIQ_LOSS_RATIO / 50));
+              state.balance = Math.round(INITIAL_CAPITAL + (stopPrice - entry) * ((INITIAL_CAPITAL * 50) / entry));
+              seedTutorialDoneWave(99.9, entry, stopPrice, 1, 'close_loss');
             }
             tut.paused = true;
             tut.expectedAction = 'next';
@@ -7541,7 +7683,7 @@
             triggerShake();
             setTutorialCard({
               title: '4. 緑は急騰 —「買い」で乗る！',
-              body: ['「サプライズ好決算」が出ました。', { cls: 'tut-em-bull', text: '緑＝急騰' }, '、', { cls: 'tut-em-bear', text: '赤＝急落' }, ' です。今「買い」で飛び乗りましょう。'],
+              body: ['「サプライズ好決算」が出ました（速報中はスプレッド2倍）。', { cls: 'tut-em-bull', text: '緑＝急騰' }, '、', { cls: 'tut-em-bear', text: '赤＝急落' }, ' です。今「買い」で飛び乗りましょう。'],
               mission: `▶ 「買い」${tutKey('W / ↑')}を押す`,
             });
             playTutorialSegment(100.8, 0.55, 0.04, () => {
@@ -7560,7 +7702,7 @@
             if (!seamless || !state.position) {
               state.balance = 1_024_938;
               seedTutorialWave(u => 100.0 + u * 0.8 + Math.sin(u * Math.PI * 3) * 0.04);
-              setTutorialPresetPosition(1, 10, 100.8, 1);
+              setTutorialPresetPosition(1, 10, getSpreadEntryPrice(100.8, 1, BASE_SPREAD_RATE * NEWS_SPREAD_MULTIPLIER), 1);
             }
             setTutorialCard({
               title: '4. 伸びきったら「決済」',
@@ -7579,8 +7721,9 @@
             hideNews();
             el.tutPanel.classList.remove('with-news');
             if (!seamless) {
-              state.balance = 1_309_643;
-              seedTutorialDoneWave(100.0, 100.8, 103.6, 1, 'close_win');
+              const entry = getSpreadEntryPrice(100.8, 1, BASE_SPREAD_RATE * NEWS_SPREAD_MULTIPLIER);
+              state.balance = Math.round(1_024_938 + (103.6 - entry) * ((1_024_938 * 10) / entry));
+              seedTutorialDoneWave(100.0, entry, 103.6, 1, 'close_win');
             }
             tut.paused = true;
             tut.expectedAction = 'next';
@@ -7877,6 +8020,7 @@
         state.mode = 'playing';
         state.mpBankrupt = false;
         state.mpBankruptSoundPlayed = false;
+        state.mpSpreadWide = false;
         state.mpOrderPendingUntil = 0;
         state.timeLeft = GAME_DURATION;
         state.lastTickSec = 11;
