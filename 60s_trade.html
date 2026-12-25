@@ -7089,11 +7089,13 @@
           dot.className = `tut-dot${i === tut.step ? ' active' : i < tut.step || tut.completed.has(i) ? ' done' : ''}`;
           el.tutDots.appendChild(dot);
         }
+        const curScene = TUTORIAL_SCENES[tut.sceneIdx];
         const isFirst = tut.sceneIdx === 0;
         const isFinal = tut.sceneIdx === TUTORIAL_SCENES.length - 1;
+        const showNext = !isFinal && !!(curScene && curScene.isDone);
         el.tutPrevBtn.classList.toggle('hidden', isFirst);
         el.tutDemoBtn.classList.toggle('hidden', isFinal);
-        el.tutNextBtn.classList.toggle('hidden', isFinal);
+        el.tutNextBtn.classList.toggle('hidden', !showNext);
         el.tutPlayBtn.classList.toggle('hidden', !isFinal);
       }
 
