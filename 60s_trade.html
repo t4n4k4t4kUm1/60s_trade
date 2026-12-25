@@ -6843,7 +6843,31 @@
         ];
       }
 
+      const TUTORIAL_SCENES = [
+        { id: '1_buy', step: 0 },
+        { id: '1_close', step: 0 },
+        { id: '1_done', step: 0, isDone: true },
+        { id: '2_sell', step: 1 },
+        { id: '2_close', step: 1 },
+        { id: '2_done', step: 1, isDone: true },
+        { id: '3_lev', step: 2 },
+        { id: '3_buy', step: 2 },
+        { id: '3_close', step: 2 },
+        { id: '3_done', step: 2, isDone: true },
+        { id: '4_escape', step: 3 },
+        { id: '4_buy', step: 3 },
+        { id: '4_close', step: 3 },
+        { id: '4_done', step: 3, isDone: true },
+        { id: '5_summary', step: 4 },
+      ];
+      const STEP_START_SCENE = [];
+      for (let i = 0; i < TUTORIAL_SCENES.length; i++) {
+        const s = TUTORIAL_SCENES[i].step;
+        if (STEP_START_SCENE[s] === undefined) STEP_START_SCENE[s] = i;
+      }
+
       const tut = {
+        sceneIdx: 0,
         step: 0,
         phase: 'idle',
         completed: new Set(),
@@ -6852,12 +6876,7 @@
         expectedAction: null, // null | 'buy' | 'sell' | 'close' | 'lev50' | 'next' | 'free'
         segment: null,        // { startPrice, endPrice, duration, elapsed, wobble, onArrive }
         accum: 0,
-        autoTimer: null,
       };
-
-      function clearTutTimers() {
-        if (tut.autoTimer) { clearTimeout(tut.autoTimer); tut.autoTimer = null; }
-      }
 
       function clearTutHighlights() {
         el.buyBtn.classList.remove('tut-highlight', 'tut-dim');
@@ -7027,7 +7046,7 @@
         }
       }
 
-      function setTutorialPresetPosition(side, lev, entryPrice) {
+      function setTutorialPresetPosition(side, lev, entryPrice, entryOffset = 36) {
         const margin = state.balance;
         const qty = (margin * lev) / entryPrice;
         const liqPrice = Math.max(0.01, entryPrice * (1 - side * (LIQ_LOSS_RATIO / lev)));
@@ -7040,10 +7059,26 @@
           margin,
           lev,
           liqPrice,
-          entryTick: Math.max(0, state.tickCounter - 36),
+          entryTick: Math.max(0, state.tickCounter - entryOffset),
         };
         addTradeMarker(state.position.entryTick, entryPrice, side > 0 ? 'buy' : 'sell');
         syncControls();
+      }
+
+      function seedTutorialDoneWave(startPrice, entryPrice, exitPrice, side, closeKind) {
+        const splitU = 0.62;
+        seedTutorialWave(u => {
+          if (u < splitU) {
+            const k = u / splitU;
+            return startPrice + (entryPrice - startPrice) * k + Math.sin(k * Math.PI * 3) * 0.06;
+          }
+          const k = (u - splitU) / (1 - splitU);
+          const ease = k * k * (3 - 2 * k);
+          return entryPrice + (exitPrice - entryPrice) * ease + Math.sin(k * Math.PI * 3) * 0.04;
+        });
+        const entryTick = Math.round(splitU * (MAX_POINTS - 1));
+        addTradeMarker(entryTick, entryPrice, side > 0 ? 'buy' : 'sell');
+        addTradeMarker(state.tickCounter - 1, exitPrice, closeKind);
       }
 
       function updateTutorialHeader() {
@@ -7054,308 +7089,339 @@
           dot.className = `tut-dot${i === tut.step ? ' active' : i < tut.step || tut.completed.has(i) ? ' done' : ''}`;
           el.tutDots.appendChild(dot);
         }
-        const isFinal = tut.step === TUTORIAL_TOTAL - 1;
-        el.tutPrevBtn.classList.toggle('hidden', tut.step === 0);
+        const isFirst = tut.sceneIdx === 0;
+        const isFinal = tut.sceneIdx === TUTORIAL_SCENES.length - 1;
+        el.tutPrevBtn.classList.toggle('hidden', isFirst);
         el.tutDemoBtn.classList.toggle('hidden', isFinal);
         el.tutNextBtn.classList.toggle('hidden', isFinal);
         el.tutPlayBtn.classList.toggle('hidden', !isFinal);
       }
 
-      function renderTutorialStep(idx) {
-        clearTutTimers();
-        tut.step = Math.max(0, Math.min(TUTORIAL_TOTAL - 1, idx));
+      function renderTutorialScene(idx, { seamless = false, isStopLoss = false } = {}) {
+        const clamped = Math.max(0, Math.min(TUTORIAL_SCENES.length - 1, idx));
+        const scene = TUTORIAL_SCENES[clamped];
+        tut.sceneIdx = clamped;
+        tut.step = scene.step;
+        tut.phase = scene.id;
         tut.segment = null;
         tut.paused = false;
         tut.freeMarket = false;
         tut.expectedAction = null;
-        state.activeNews = null;
-        state.newsDrift = 0;
-        state.newsShockTimer = 0;
-        state.balance = INITIAL_CAPITAL;
-        state.position = null;
-        state.leverage = 10;
-        syncLevButtons(10);
-        syncControls();
-        hideNews();
-        setDangerOpacity('0');
-        el.tutPanel.classList.remove('with-news');
+        state.entryGuardUntil = 0;
+
+        if (!seamless) {
+          state.activeNews = null;
+          state.newsDrift = 0;
+          state.newsShockTimer = 0;
+          state.balance = INITIAL_CAPITAL;
+          state.position = null;
+          state.leverage = 10;
+          syncLevButtons(10);
+          syncControls();
+          hideNews();
+          setDangerOpacity('0');
+          el.tutPanel.classList.remove('with-news');
+        }
+
+        if (scene.isDone) tut.completed.add(scene.step);
         updateTutorialHeader();
 
-        if (tut.step === 0) {
-          // STEP 1: 上昇トレンドで「買い」→ 利益が出て「決済」
-          tut.phase = '1_intro';
-          seedTutorialWave(u => 98.4 + Math.max(0, u - 0.55) * 1.4 + Math.sin(u * 15) * 0.08);
-          setTutorialCard({
-            title: '1. 上がるときは「買い」',
-            body: 'チャートが上がり始めました。少し様子を見てから「買い」で乗ります。',
-            mission: 'シナリオ再生中…',
-          });
-          playTutorialSegment(100.0, 0.7, 0.05, () => {
-            tut.phase = '1_wait_buy';
-            tut.expectedAction = 'buy';
+        switch (scene.id) {
+          case '1_buy': {
+            seedTutorialWave(u => 98.4 + Math.max(0, u - 0.55) * (1.4 / 0.45) + Math.sin(u * Math.PI * 5) * 0.08);
             setTutorialCard({
               title: '1. 上がるときは「買い」',
-              body: ['チャートが右肩上がりです。今、下の ', { cls: 'tut-em-bull', text: '買い' }, ' を押しましょう。'],
+              body: ['チャートが右肩上がりです。下の ', { cls: 'tut-em-bull', text: '買い' }, ' を押しましょう。'],
+              mission: `▶ 「買い」${tutKey('W / ↑')}を押す`,
+            });
+            playTutorialSegment(100.0, 0.55, 0.04, () => {
+              tut.expectedAction = 'buy';
+              syncTutorialControls();
+              updateHUD();
+            });
+            break;
+          }
+
+          case '1_close': {
+            if (!seamless || !state.position) {
+              seedTutorialWave(u => 98.4 + Math.max(0, u - 0.55) * (1.6 / 0.45) + Math.sin(u * Math.PI * 5) * 0.08);
+              setTutorialPresetPosition(1, 10, 100.0, 1);
+            }
+            setTutorialCard({
+              title: '1. 増えたら「決済」で確定',
+              body: ['建値（白い破線）より上に行くと ', { cls: 'tut-em-bull', text: '緑のプラス' }, ' になります。下がる前に利益を確定しましょう。'],
+              mission: `▶ 「決済」${tutKey('SPACE')}を押す`,
+            });
+            playTutorialSegment(102.4, 1.3, 0.07, () => {
+              tut.expectedAction = 'close';
+              syncTutorialControls();
+              updateHUD();
+            });
+            break;
+          }
+
+          case '1_done': {
+            if (!seamless) {
+              state.balance = 1_240_000;
+              seedTutorialDoneWave(98.4, 100.0, 102.4, 1, 'close_win');
+            }
+            tut.paused = true;
+            tut.expectedAction = 'next';
+            setTutorialCard({
+              title: '1. 利確成功！',
+              body: '基本は「上がるとき買い → 決済」の繰り返しです。',
+              mission: 'CLEAR — 「次へ →」で次のステップへ進みましょう',
+              missionDone: true,
+            });
+            syncTutorialControls();
+            break;
+          }
+
+          case '2_sell': {
+            seedTutorialWave(u => 101.8 + Math.sin(u * Math.PI * 2) * 0.25 - Math.max(0, u - 0.65) * (1.2 / 0.35));
+            setTutorialCard({
+              title: '2. 下がるときは「売り」',
+              body: ['相場が下がり始めています。', { cls: 'tut-em-bear', text: '売り' }, ' なら下がるほど利益になります。'],
+              mission: `▶ 「売り」${tutKey('S / ↓')}を押す`,
+            });
+            playTutorialSegment(100.4, 0.55, 0.04, () => {
+              tut.expectedAction = 'sell';
+              syncTutorialControls();
+              updateHUD();
+            });
+            break;
+          }
+
+          case '2_close': {
+            if (!seamless || !state.position) {
+              seedTutorialWave(u => 101.8 + Math.sin(u * Math.PI * 2) * 0.25 - Math.max(0, u - 0.65) * (1.4 / 0.35));
+              setTutorialPresetPosition(-1, 10, 100.4, 1);
+            }
+            setTutorialCard({
+              title: '2. 下がったら「決済」',
+              body: ['「売り」は建値（白い破線）より下がるほど利益が増えます。', { cls: 'tut-em-bull', text: '利益を確定' }, ' しましょう。'],
+              mission: `▶ 「決済」${tutKey('SPACE')}を押す`,
+            });
+            playTutorialSegment(98.2, 1.3, 0.07, () => {
+              tut.expectedAction = 'close';
+              syncTutorialControls();
+              updateHUD();
+            });
+            break;
+          }
+
+          case '2_done': {
+            if (!seamless) {
+              state.balance = 1_219_124;
+              seedTutorialDoneWave(101.8, 100.4, 98.2, -1, 'close_win');
+            }
+            tut.paused = true;
+            tut.expectedAction = 'next';
+            setTutorialCard({
+              title: '2. 空売り成功！',
+              body: '上げでも下げでも、波の方向に合わせれば増やせます。',
+              mission: 'CLEAR — 「次へ →」で次のステップへ進みましょう',
+              missionDone: true,
+            });
+            syncTutorialControls();
+            break;
+          }
+
+          case '3_lev': {
+            tut.paused = true;
+            tut.expectedAction = 'lev50';
+            seedTutorialWave(u => 99.9 + Math.sin(u * Math.PI * 4) * 0.14 + u * 0.1);
+            setTutorialCard({
+              title: '3. 高倍率と赤い線（LC）',
+              body: ['倍率を上げると損益が激変します。まず ', { cls: 'tut-em-cyan', text: '×50' }, ' を選びましょう。'],
+              mission: `▶ レバレッジ ×50${tutKey('キー 3')}を押す`,
+            });
+            syncTutorialControls();
+            break;
+          }
+
+          case '3_buy': {
+            if (!seamless) {
+              state.leverage = 50;
+              syncLevButtons(50);
+              seedTutorialWave(u => 99.9 + Math.sin(u * Math.PI * 4) * 0.14 + u * 0.1);
+            }
+            tut.paused = true;
+            tut.expectedAction = 'buy';
+            setTutorialCard({
+              title: '3. 赤い線「LC」を見てみよう',
+              body: ['このまま ', { cls: 'tut-em-bull', text: '買い' }, ' を押すと、すぐ下に赤い LC 線が出ます。'],
               mission: `▶ 「買い」${tutKey('W / ↑')}を押す`,
             });
             syncTutorialControls();
-            updateHUD();
-          });
-        } else if (tut.step === 1) {
-          // STEP 2: 下落トレンドで「売り」→ 下がって「決済」
-          tut.phase = '2_intro';
-          seedTutorialWave(u => 101.8 + Math.sin(u * 6) * 0.25 - Math.max(0, u - 0.65) * 1.8);
-          setTutorialCard({
-            title: '2. 下がるときは「売り」',
-            body: '相場が崩れ始めました。下落でも利益を狙えます。',
-            mission: 'シナリオ再生中…',
-          });
-          playTutorialSegment(100.4, 0.7, 0.04, () => {
-            tut.phase = '2_wait_sell';
-            tut.expectedAction = 'sell';
+            break;
+          }
+
+          case '3_close': {
+            if (!seamless || !state.position) {
+              seedTutorialWave(u => 99.9 + Math.sin(u * Math.PI * 4) * 0.14 + u * 0.1);
+              setTutorialPresetPosition(1, 50, 100.0, 1);
+            }
             setTutorialCard({
-              title: '2. 下がるときは「売り」',
-              body: ['下がり始めています。', { cls: 'tut-em-bear', text: '売り' }, ' なら下がるほど利益になります。'],
-              mission: `▶ 「売り」${tutKey('S / ↓')}を押す`,
+              title: '3. LC に触れる前に逃げる！',
+              body: ['高倍率だとわずかな逆行で ', { cls: 'tut-em-bear', text: '赤い線（LC）' }, ' に近づきます。触れると資金の 85% を没収されるので、今すぐ逃げましょう。'],
+              mission: `▶ 「決済」${tutKey('SPACE')}で損切りする`,
+            });
+            const stopPrice = state.position ? state.position.entry * (1 - 0.62 * (LIQ_LOSS_RATIO / state.position.lev)) : 98.95;
+            playTutorialSegment(stopPrice, 1.25, 0.04, () => {
+              tut.expectedAction = 'close';
+              syncTutorialControls();
+              updateHUD();
+            });
+            break;
+          }
+
+          case '3_done': {
+            if (!seamless) {
+              state.balance = 473_000;
+              seedTutorialDoneWave(99.9, 100.0, 98.95, 1, 'close_loss');
+            }
+            tut.paused = true;
+            tut.expectedAction = 'next';
+            setTutorialCard({
+              title: '3. ロスカット回避！',
+              body: '早めの損切りが命綱です（残高 ¥1,000 未満で破産）。',
+              mission: isStopLoss
+                ? 'CLEAR — LC の怖さを体感しました！「次へ →」で進みましょう'
+                : 'CLEAR — 大損害を防ぎました！「次へ →」で進みましょう',
+              missionDone: true,
             });
             syncTutorialControls();
-            updateHUD();
-          });
-        } else if (tut.step === 2) {
-          // STEP 3: レバレッジ×50 → 買い → 赤いLC直前で停止 → 決済で逃げる
-          tut.phase = '3_wait_lev';
-          tut.paused = true;
-          tut.expectedAction = 'lev50';
-          seedTutorialWave(u => 99.9 + Math.sin(u * 14) * 0.14 + u * 0.1);
-          setTutorialCard({
-            title: '3. 高倍率と赤い線（LC）',
-            body: ['倍率を上げると損益が激変します。まず ', { cls: 'tut-em-cyan', text: '×50' }, ' を選びましょう。'],
-            mission: `▶ レバレッジ ×50${tutKey('キー 3')}を押す`,
-          });
-          syncTutorialControls();
-        } else if (tut.step === 3) {
-          // STEP 4: 保有中に速報警告で停止 → 逃げる → 緑ニュース急騰で停止 → 買いで乗る → 決済
-          tut.phase = '4_intro';
-          el.tutPanel.classList.add('with-news');
-          seedTutorialWave(u => 100.3 - u * 0.2 + Math.sin(u * 12) * 0.06);
-          setTutorialPresetPosition(-1, 10, 100.25);
-          setTutorialCard({
-            title: '4. ニュース速報の立ち回り',
-            body: 'いま「売り」を保有中です。まもなく速報が入ります。',
-            mission: 'シナリオ再生中…',
-          });
-          playTutorialSegment(100.0, 0.6, 0.03, () => {
-            tut.phase = '4_wait_escape';
-            tut.expectedAction = 'close';
+            break;
+          }
+
+          case '4_escape': {
+            el.tutPanel.classList.add('with-news');
+            seedTutorialWave(u => 100.3 - u * 0.3 + Math.sin(u * Math.PI * 4) * 0.06);
+            setTutorialPresetPosition(-1, 10, 100.25, 36);
             el.newsPill.className = 'news-pill warn';
             el.newsPill.textContent = 'BREAKING / 速報';
             el.newsWrap.classList.add('show');
             SFX.newsWarn();
+            tut.paused = true;
+            tut.expectedAction = 'close';
             setTutorialCard({
               title: '4. 速報が出たら一度逃げる',
-              body: [{ cls: 'tut-em-gold', text: '1.2 秒後' }, ' に急騰か急落が来ます。逆行する前に決済しましょう。'],
+              body: ['「売り」を保有中に速報が出ました。', { cls: 'tut-em-gold', text: '1.2 秒後' }, ' に急騰か急落が来るので、逆行する前に決済しましょう。'],
               mission: `▶ 「決済」${tutKey('SPACE')}で速報に備える`,
             });
             syncTutorialControls();
-            updateHUD();
-          });
-        } else {
-          // STEP 5: まとめ（最短4チップ＋自由操作）
-          tut.phase = '5_done';
-          tut.paused = false;
-          tut.freeMarket = true;
-          tut.expectedAction = 'free';
-          initWave();
-          setTutorialCard({
-            title: '5. 準備完了！',
-            body: '制限時間は 60 秒。終了時に資産が一番多い人が勝ちです。',
-            table: getTutorialSummaryTable(),
-          });
-          syncTutorialControls();
-        }
+            break;
+          }
 
-        updateHUD();
-      }
-
-      function onTutorialLeverage(lev) {
-        if (tut.step === 2 && tut.phase === '3_wait_lev' && lev >= 50) {
-          tut.phase = '3_wait_buy';
-          tut.paused = true;
-          tut.expectedAction = 'buy';
-          setTutorialCard({
-            title: '3. 赤い線「LC」を見てみよう',
-            body: ['このまま ', { cls: 'tut-em-bull', text: '買い' }, ' を押すと、すぐ下に赤い LC 線が出ます。'],
-            mission: `▶ 「買い」${tutKey('W / ↑')}を押す`,
-          });
-          syncTutorialControls();
-        }
-      }
-
-      function onTutorialOpen(side) {
-        if (tut.step === 0 && tut.phase === '1_wait_buy' && side > 0) {
-          tut.phase = '1_riding';
-          setTutorialCard({
-            title: '1. 上昇中…',
-            body: '建値（白い破線）より上に行くと緑の利益になります。',
-            mission: 'シナリオ再生中…',
-          });
-          playTutorialSegment(102.4, 1.45, 0.08, () => {
-            tut.phase = '1_wait_close';
-            tut.expectedAction = 'close';
-            setTutorialCard({
-              title: '1. 増えたら「決済」で確定',
-              body: [{ cls: 'tut-em-bull', text: '緑のプラス' }, ' になりました。下がる前に利益を確定しましょう。'],
-              mission: `▶ 「決済」${tutKey('SPACE')}を押す`,
-            });
-            syncTutorialControls();
-            updateHUD();
-          });
-        } else if (tut.step === 1 && tut.phase === '2_wait_sell' && side < 0) {
-          tut.phase = '2_riding';
-          setTutorialCard({
-            title: '2. 下落中…',
-            body: '「売り」は建値より下がるほど利益が増えます。',
-            mission: 'シナリオ再生中…',
-          });
-          playTutorialSegment(98.2, 1.45, 0.08, () => {
-            tut.phase = '2_wait_close';
-            tut.expectedAction = 'close';
-            setTutorialCard({
-              title: '2. 下がったら「決済」',
-              body: ['予想どおり下がりました。', { cls: 'tut-em-bull', text: '利益を確定' }, ' しましょう。'],
-              mission: `▶ 「決済」${tutKey('SPACE')}を押す`,
-            });
-            syncTutorialControls();
-            updateHUD();
-          });
-        } else if (tut.step === 2 && tut.phase === '3_wait_buy' && side > 0) {
-          tut.phase = '3_falling';
-          setTutorialCard({
-            title: '3. 赤い線「LC」に接近中！',
-            body: '高倍率だとわずかな逆行で赤い LC 線に近づきます。',
-            mission: 'シナリオ再生中…',
-          });
-          // ×50買いのLCは entry * (1 - 0.85/50) = 98.30。手前の 98.75 で停止し赤ビネットを体感させる
-          const stopPrice = state.position ? state.position.entry * (1 - 0.62 * (LIQ_LOSS_RATIO / state.position.lev)) : 98.75;
-          playTutorialSegment(stopPrice, 1.35, 0.04, () => {
-            tut.phase = '3_wait_close';
-            tut.expectedAction = 'close';
-            setTutorialCard({
-              title: '3. LC に触れる前に逃げる！',
-              body: [{ cls: 'tut-em-bear', text: '赤い線（LC）' }, ' に触れると資金の 85% を没収されます。今すぐ逃げましょう。'],
-              mission: `▶ 「決済」${tutKey('SPACE')}で損切りする`,
-            });
-            syncTutorialControls();
-            updateHUD();
-          });
-        } else if (tut.step === 3 && tut.phase === '4_wait_buy' && side > 0) {
-          tut.phase = '4_riding';
-          setTutorialCard({
-            title: '4. ニュース急騰に乗った！',
-            body: '好材料の勢いでチャートが大きく伸びています。',
-            mission: 'シナリオ再生中…',
-          });
-          playTutorialSegment(103.6, 1.4, 0.09, () => {
-            tut.phase = '4_wait_close';
-            tut.expectedAction = 'close';
-            setTutorialCard({
-              title: '4. 伸びきったら「決済」',
-              body: ['大きく増えました。', { cls: 'tut-em-bull', text: '利益を確定' }, ' しましょう。'],
-              mission: `▶ 「決済」${tutKey('SPACE')}を押す`,
-            });
-            syncTutorialControls();
-            updateHUD();
-          });
-        }
-      }
-
-      function onTutorialClose(isStopLoss) {
-        if (tut.step === 0 && tut.phase === '1_wait_close') {
-          tut.phase = '1_done';
-          tut.completed.add(0);
-          tut.expectedAction = 'next';
-          updateTutorialHeader();
-          setTutorialCard({
-            title: '1. 利確成功！',
-            body: '基本は「上がるとき買い → 決済」の繰り返しです。',
-            mission: 'CLEAR — 「次へ →」で次のステップへ進みましょう',
-            missionDone: true,
-          });
-          clearTutTimers();
-          syncTutorialControls();
-        } else if (tut.step === 1 && tut.phase === '2_wait_close') {
-          tut.phase = '2_done';
-          tut.completed.add(1);
-          tut.expectedAction = 'next';
-          updateTutorialHeader();
-          setTutorialCard({
-            title: '2. 空売り成功！',
-            body: '上げでも下げでも、波の方向に合わせれば増やせます。',
-            mission: 'CLEAR — 「次へ →」で次のステップへ進みましょう',
-            missionDone: true,
-          });
-          clearTutTimers();
-          syncTutorialControls();
-        } else if (tut.step === 2 && tut.phase === '3_wait_close') {
-          tut.phase = '3_done';
-          tut.completed.add(2);
-          tut.expectedAction = 'next';
-          updateTutorialHeader();
-          setTutorialCard({
-            title: '3. ロスカット回避！',
-            body: '早めの損切りが命綱です（残高 ¥1,000 未満で破産）。',
-            mission: isStopLoss
-              ? 'CLEAR — LC の怖さを体感しました！「次へ →」で進みましょう'
-              : 'CLEAR — 大損害を防ぎました！「次へ →」で進みましょう',
-            missionDone: true,
-          });
-          clearTutTimers();
-          syncTutorialControls();
-        } else if (tut.step === 3 && tut.phase === '4_wait_escape') {
-          tut.phase = '4_news_hit';
-          tut.expectedAction = null;
-          setTutorialCard({
-            title: '4. ニュース発表！',
-            body: '良いニュース（緑）か悪いニュース（赤）かを見極めます。',
-            mission: '速報結果を確認中…',
-          });
-          syncTutorialControls();
-          clearTutTimers();
-          tut.autoTimer = setTimeout(() => {
-            if (state.mode !== 'tutorial' || tut.step !== 3) return;
+          case '4_buy': {
+            el.tutPanel.classList.add('with-news');
+            if (!seamless) {
+              state.balance = 1_024_938;
+              seedTutorialWave(u => 100.3 - u * 0.3 + Math.sin(u * Math.PI * 4) * 0.06);
+            }
             el.newsPill.className = 'news-pill bull';
             el.newsPill.textContent = 'サプライズ好決算';
             el.newsWrap.classList.add('show');
             SFX.newsHit(1);
             Haptics.newsHit();
             triggerShake();
+            setTutorialCard({
+              title: '4. 緑は急騰 —「買い」で乗る！',
+              body: ['「サプライズ好決算」が出ました。', { cls: 'tut-em-bull', text: '緑＝急騰' }, '、', { cls: 'tut-em-bear', text: '赤＝急落' }, ' です。今「買い」で飛び乗りましょう。'],
+              mission: `▶ 「買い」${tutKey('W / ↑')}を押す`,
+            });
             playTutorialSegment(100.8, 0.55, 0.04, () => {
-              tut.phase = '4_wait_buy';
               tut.expectedAction = 'buy';
-              setTutorialCard({
-                title: '4. 緑は急騰 —「買い」で乗る！',
-                body: [{ cls: 'tut-em-bull', text: '緑＝急騰' }, '、', { cls: 'tut-em-bear', text: '赤＝急落' }, ' です。今「買い」で飛び乗りましょう。'],
-                mission: `▶ 「買い」${tutKey('W / ↑')}を押す`,
-              });
               syncTutorialControls();
               updateHUD();
             });
-          }, 420);
-        } else if (tut.step === 3 && tut.phase === '4_wait_close') {
-          tut.phase = '4_done';
-          tut.completed.add(3);
-          tut.expectedAction = 'next';
-          hideNews();
-          el.tutPanel.classList.remove('with-news');
-          updateTutorialHeader();
-          setTutorialCard({
-            title: '4. ニュース攻略成功！',
-            body: '予告で逃げ、発表を見て飛び乗るのが勝ちパターンです。',
-            mission: 'CLEAR — 「次へ →」で最後のまとめへ進みましょう',
-            missionDone: true,
-          });
-          clearTutTimers();
-          syncTutorialControls();
+            break;
+          }
+
+          case '4_close': {
+            el.tutPanel.classList.add('with-news');
+            el.newsPill.className = 'news-pill bull';
+            el.newsPill.textContent = 'サプライズ好決算';
+            el.newsWrap.classList.add('show');
+            if (!seamless || !state.position) {
+              state.balance = 1_024_938;
+              seedTutorialWave(u => 100.0 + u * 0.8 + Math.sin(u * Math.PI * 3) * 0.04);
+              setTutorialPresetPosition(1, 10, 100.8, 1);
+            }
+            setTutorialCard({
+              title: '4. 伸びきったら「決済」',
+              body: ['好材料の勢いで大きく増えました。反落する前に ', { cls: 'tut-em-bull', text: '利益を確定' }, ' しましょう。'],
+              mission: `▶ 「決済」${tutKey('SPACE')}を押す`,
+            });
+            playTutorialSegment(103.6, 1.3, 0.08, () => {
+              tut.expectedAction = 'close';
+              syncTutorialControls();
+              updateHUD();
+            });
+            break;
+          }
+
+          case '4_done': {
+            hideNews();
+            el.tutPanel.classList.remove('with-news');
+            if (!seamless) {
+              state.balance = 1_309_643;
+              seedTutorialDoneWave(100.0, 100.8, 103.6, 1, 'close_win');
+            }
+            tut.paused = true;
+            tut.expectedAction = 'next';
+            setTutorialCard({
+              title: '4. ニュース攻略成功！',
+              body: '予告で逃げ、発表を見て飛び乗るのが勝ちパターンです。',
+              mission: 'CLEAR — 「次へ →」で最後のまとめへ進みましょう',
+              missionDone: true,
+            });
+            syncTutorialControls();
+            break;
+          }
+
+          case '5_summary':
+          default: {
+            tut.paused = false;
+            tut.freeMarket = true;
+            tut.expectedAction = 'free';
+            initWave();
+            setTutorialCard({
+              title: '5. 準備完了！',
+              body: '制限時間は 60 秒。終了時に資産が一番多い人が勝ちです。',
+              table: getTutorialSummaryTable(),
+            });
+            syncTutorialControls();
+            break;
+          }
+        }
+
+        updateHUD();
+      }
+
+      function onTutorialLeverage(lev) {
+        if (tut.phase === '3_lev' && lev >= 50) {
+          renderTutorialScene(tut.sceneIdx + 1, { seamless: true });
+        }
+      }
+
+      function onTutorialOpen(side) {
+        if ((tut.phase === '1_buy' && side > 0) ||
+            (tut.phase === '2_sell' && side < 0) ||
+            (tut.phase === '3_buy' && side > 0) ||
+            (tut.phase === '4_buy' && side > 0)) {
+          renderTutorialScene(tut.sceneIdx + 1, { seamless: true });
+        }
+      }
+
+      function onTutorialClose(isStopLoss) {
+        if (tut.phase === '1_close' ||
+            tut.phase === '2_close' ||
+            tut.phase === '3_close' ||
+            tut.phase === '4_escape' ||
+            tut.phase === '4_close') {
+          renderTutorialScene(tut.sceneIdx + 1, { seamless: true, isStopLoss });
         }
       }
 
@@ -7381,6 +7447,7 @@
         state.particles = [];
         state.tradeMarkers = [];
         state.entryGuardUntil = 0;
+        tut.sceneIdx = 0;
         tut.completed.clear();
         tut.segment = null;
         tut.paused = false;
@@ -7403,11 +7470,10 @@
         setControlsActive(true);
         setOverlayVisible(el.tutPanel, true);
         resetHudCache();
-        renderTutorialStep(0);
+        renderTutorialScene(0);
       }
 
       function stopTutorial() {
-        clearTutTimers();
         clearTutHighlights();
         tut.segment = null;
         tut.paused = false;
@@ -7863,16 +7929,17 @@
       el.tutExitBtn.addEventListener('click', backToTitle);
       el.tutPrevBtn.addEventListener('click', (e) => {
         if (e.detail > 0) el.tutPrevBtn.blur();
-        renderTutorialStep(tut.step - 1);
+        renderTutorialScene(tut.sceneIdx - 1);
       });
       el.tutNextBtn.addEventListener('click', (e) => {
         if (e.detail > 0) el.tutNextBtn.blur();
-        renderTutorialStep(tut.step + 1);
+        renderTutorialScene(tut.sceneIdx + 1);
       });
       el.tutDemoBtn.addEventListener('click', (e) => {
         if (e.detail > 0) el.tutDemoBtn.blur();
         SFX.init();
-        renderTutorialStep(tut.step);
+        const cur = TUTORIAL_SCENES[tut.sceneIdx];
+        renderTutorialScene(cur && cur.isDone ? STEP_START_SCENE[cur.step] : tut.sceneIdx);
       });
       el.tutPlayBtn.addEventListener('click', () => startGame('solo'));
 
