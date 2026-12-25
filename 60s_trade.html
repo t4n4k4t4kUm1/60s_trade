@@ -18,6 +18,10 @@
   <meta name="twitter:description" content="1分間で資産¥1,000,000を増やせ！ソロ・デイリー・最大8人オンライン対戦対応のトレードゲーム。" />
   <meta name="twitter:image" content="/ogp.png" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@500;700&family=Google+Sans+Code:wght@500;700&display=swap" />
   <script id="peerJsPrimary" src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
   <style>
     :root {
@@ -28,6 +32,8 @@
       --bear: #f43f5e;
       --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --font-ui-sm: "Google Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", ui-sans-serif, system-ui, sans-serif;
+      --font-num-sm: "Google Sans Code", "Hiragino Kaku Gothic ProN", "Yu Gothic", ui-monospace, SFMono-Regular, Menlo, monospace;
     }
 
     * {
@@ -201,8 +207,8 @@
     .top-right {
       display: flex;
       align-items: center;
-      min-height: 36px;
-      padding-right: 92px;
+      min-height: 44px;
+      padding-right: 102px;
     }
 
     .audio-controls {
@@ -210,10 +216,21 @@
       top: max(18px, env(safe-area-inset-top));
       right: max(20px, env(safe-area-inset-right));
       z-index: 32;
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      gap: 10px;
-      pointer-events: none;
+      gap: 2px;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(6, 8, 13, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+    }
+
+    .audio-sep {
+      width: 1px;
+      height: 16px;
+      background: rgba(255, 255, 255, 0.12);
+      flex-shrink: 0;
     }
 
     .timer-val {
@@ -247,26 +264,46 @@
 
     .mute-btn {
       pointer-events: auto;
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(15, 23, 42, 0.72);
+      width: 38px;
+      height: 34px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
       color: rgba(241, 245, 249, 0.78);
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      transition: background 0.15s, color 0.15s, transform 0.1s;
+      transition: background 0.14s ease, color 0.14s ease, transform 0.1s ease;
     }
 
     .mute-btn:hover {
-      background: rgba(30, 41, 59, 0.7);
-      color: #fff;
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
     }
 
     .mute-btn:active {
       transform: scale(0.92);
+    }
+
+    .mute-btn.active {
+      background: #f8fafc;
+      color: #06080d;
+    }
+
+    .mute-btn.active:hover {
+      background: #ffffff;
+      color: #06080d;
+    }
+
+    .mute-btn.muted {
+      background: rgba(244, 63, 94, 0.18);
+      color: #fb7185;
+    }
+
+    .mute-btn.muted:hover {
+      background: rgba(244, 63, 94, 0.28);
+      color: #fda4af;
     }
 
     .mute-btn svg {
@@ -1506,21 +1543,23 @@
       }
     }
 
-    /* ===== オーディオ＆振動設定ポップオーバー（最前面・スリム構成） ===== */
+    /* ===== オーディオ＆振動設定ポップオーバー（統一ミニマルデザイン） ===== */
     .audio-panel {
       position: fixed;
-      top: max(62px, calc(env(safe-area-inset-top) + 46px));
+      top: max(70px, calc(env(safe-area-inset-top) + 52px));
       right: max(20px, env(safe-area-inset-right));
       z-index: 31;
-      width: 214px;
-      padding: 13px 14px;
-      border-radius: 14px;
-      background: rgba(15, 23, 42, 0.96);
-      border: 1px solid rgba(148, 163, 184, 0.24);
-      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.72);
+      width: min(304px, calc(100vw - 28px));
+      max-height: calc(100dvh - 84px);
+      overflow-y: auto;
+      padding: 20px 20px 18px;
+      border-radius: 20px;
+      background: rgba(9, 13, 22, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.78);
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 16px;
       transition: opacity 0.15s ease, visibility 0.15s ease, transform 0.15s ease;
     }
 
@@ -1535,52 +1574,182 @@
       pointer-events: none;
     }
 
+    .audio-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .audio-head-title {
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+    }
+
+    .audio-state-pill {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(241, 245, 249, 0.86);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .audio-state-pill:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+    }
+
+    .audio-state-pill.muted {
+      background: rgba(244, 63, 94, 0.18);
+      border-color: rgba(244, 63, 94, 0.55);
+      color: #fda4af;
+    }
+
     .audio-row {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 10px;
+    }
+
+    .audio-row-inline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
     }
 
     .audio-row-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 11px;
-      font-weight: 700;
-      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      color: #f1f5f9;
+    }
+
+    .audio-row-top .mono {
+      font-size: 13px;
+      color: rgba(241, 245, 249, 0.72);
     }
 
     .audio-range {
+      -webkit-appearance: none;
+      appearance: none;
       width: 100%;
-      accent-color: #38bdf8;
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(to right, #f8fafc var(--pct, 50%), rgba(255, 255, 255, 0.12) var(--pct, 50%));
+      outline: none;
       cursor: pointer;
-      height: 4px;
+      margin: 4px 0;
+    }
+
+    .audio-panel.is-muted .audio-range {
+      background: linear-gradient(to right, rgba(148, 163, 184, 0.45) var(--pct, 50%), rgba(255, 255, 255, 0.1) var(--pct, 50%));
+    }
+
+    .audio-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 2px solid #06080d;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+
+    .audio-range::-webkit-slider-thumb:hover {
+      transform: scale(1.1);
+    }
+
+    .audio-range::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 2px solid #06080d;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+      cursor: pointer;
+    }
+
+    .audio-panel.is-muted .audio-range::-webkit-slider-thumb {
+      background: #94a3b8;
+    }
+
+    .audio-panel.is-muted .audio-range::-moz-range-thumb {
+      background: #94a3b8;
     }
 
     .toggle-pill {
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      background: rgba(30, 41, 59, 0.8);
-      color: #94a3b8;
-      font-size: 10px;
+      min-width: 60px;
+      height: 30px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
       font-weight: 900;
-      padding: 2px 9px;
+      letter-spacing: 0.06em;
+      padding: 0 12px;
       border-radius: 999px;
       cursor: pointer;
-      transition: all 0.12s;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+    }
+
+    .toggle-pill:hover {
+      border-color: rgba(255, 255, 255, 0.35);
+      color: #f8fafc;
+    }
+
+    .toggle-pill:active {
+      transform: scale(0.95);
     }
 
     .toggle-pill.on {
-      background: rgba(16, 185, 129, 0.24);
-      border-color: rgba(52, 211, 153, 0.75);
-      color: #6ee7b7;
+      background: #f8fafc;
+      border-color: #f8fafc;
+      color: #06080d;
+    }
+
+    .toggle-pill.on:hover {
+      background: #ffffff;
+      color: #06080d;
     }
 
     /* ===== タイトル画面サブラベル & リンク ===== */
+    #dailyBtn {
+      flex-direction: column;
+      gap: 3px;
+      line-height: 1.25;
+    }
+
+    #dailyBtn.has-sub {
+      padding-top: 10px;
+      padding-bottom: 10px;
+    }
+
     .daily-sub {
       font-size: 11px;
       font-weight: 700;
+      line-height: 1.2;
       color: var(--muted);
-      letter-spacing: 0.02em;
+      letter-spacing: 0.03em;
     }
 
     .daily-sub.hidden {
@@ -1991,7 +2160,111 @@
       color: #fb7185;
     }
 
+    /* ===== 小さいUI文字のフォント適用（数字・順位・価格＝Google Sans Code / その他＝Google Sans） ===== */
+    .text-link-btn,
+    .record-pill,
+    .res-title-tag,
+    .res-wait-note,
+    .share-btn,
+    .btn-hint,
+    .countdown-label,
+    .news-pill,
+    .mp-feed,
+    .spectator-bar,
+    .live-name,
+    .live-pos:not(.mono),
+    .mp-result-name,
+    .react-btn,
+    .reaction-float,
+    .reaction-float .re-tag,
+    .audio-head-title,
+    .audio-state-pill,
+    .audio-row-top,
+    .toggle-pill,
+    .mp-label,
+    .mp-divider,
+    .mp-error,
+    .mp-hint,
+    .mp-copy-btn,
+    .mp-player-header,
+    .mp-player-item,
+    .mp-badge,
+    .mp-qr-caption,
+    .stat-k,
+    .stats-hist-top,
+    .stats-mode-tag,
+    .danger-link-btn,
+    .tut-close-btn,
+    .tut-body,
+    .tut-mission,
+    .tut-chip-k,
+    .tut-btn {
+      font-family: var(--font-ui-sm);
+    }
+
+    .best-line,
+    .daily-sub,
+    .lev-btn,
+    .res-meta,
+    .live-board-title,
+    .live-rank,
+    .rank-delta,
+    .live-pos.mono,
+    .live-eq,
+    .mp-result-rank,
+    .mp-result-sub,
+    .mp-result-score,
+    .stat-v,
+    #statsDailyLabel,
+    .stats-hist-sub,
+    .stats-hist-val,
+    #mpPlayerCount,
+    .mp-input.code-input,
+    .tut-step-tag,
+    .tut-chip-v,
+    .audio-row-top .mono {
+      font-family: var(--font-num-sm);
+      font-variant-numeric: tabular-nums;
+    }
+
     @media (max-width: 520px) {
+      .hud-layer {
+        padding-left: max(14px, env(safe-area-inset-left));
+        padding-right: max(14px, env(safe-area-inset-right));
+      }
+
+      .top-hud {
+        gap: 8px;
+      }
+
+      .equity-main {
+        font-size: clamp(20px, 5.4vw, 28px);
+      }
+
+      .timer-val {
+        font-size: clamp(22px, 5.6vw, 30px);
+        min-width: 58px;
+      }
+
+      .top-right {
+        min-height: 40px;
+        padding-right: 90px;
+      }
+
+      .audio-controls {
+        right: max(14px, env(safe-area-inset-right));
+        padding: 3px;
+      }
+
+      .mute-btn {
+        width: 34px;
+        height: 32px;
+      }
+
+      .audio-panel {
+        right: max(14px, env(safe-area-inset-right));
+      }
+
       .live-board {
         width: min(176px, 48vw);
         padding: 6px 8px;
@@ -2010,11 +2283,20 @@
       .audio-controls {
         top: 10px;
         right: 16px;
+        padding: 3px;
+      }
+
+      .mute-btn {
+        width: 34px;
+        height: 30px;
       }
 
       .audio-panel {
-        top: 52px;
+        top: 54px;
         right: 16px;
+        padding: 15px 16px 14px;
+        gap: 12px;
+        max-height: calc(100dvh - 64px);
       }
 
       .news-wrap {
@@ -2185,7 +2467,7 @@
     </div>
   </div>
 
-  <!-- 常時最前面のオーディオ操作ボタン -->
+  <!-- 常時最前面のオーディオ操作バー -->
   <div class="audio-controls">
     <button type="button" class="mute-btn" id="audioBtn" aria-label="音量・設定" aria-expanded="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"
@@ -2201,6 +2483,7 @@
         <line x1="17" y1="16" x2="23" y2="16"></line>
       </svg>
     </button>
+    <span class="audio-sep" aria-hidden="true"></span>
     <button type="button" class="mute-btn" id="muteBtn" aria-label="ミュート" aria-pressed="false">
       <svg id="iconSoundOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
         stroke-linecap="round" stroke-linejoin="round">
@@ -2217,8 +2500,12 @@
     </button>
   </div>
 
-  <!-- オーディオ＆振動設定ポップオーバー（スリム構成） -->
+  <!-- オーディオ＆振動設定ポップオーバー -->
   <div class="audio-panel hidden" id="audioPanel" aria-hidden="true" inert>
+    <div class="audio-head">
+      <span class="audio-head-title mono">AUDIO</span>
+      <button type="button" class="audio-state-pill" id="audioMuteState">ON</button>
+    </div>
     <div class="audio-row">
       <div class="audio-row-top">
         <span>BGM</span>
@@ -2228,16 +2515,14 @@
     </div>
     <div class="audio-row">
       <div class="audio-row-top">
-        <span>効果音 (SFX)</span>
+        <span>効果音</span>
         <span class="mono" id="sfxVolVal">80%</span>
       </div>
       <input type="range" class="audio-range" id="sfxVolRange" min="0" max="100" value="80" aria-label="効果音音量" />
     </div>
-    <div class="audio-row">
-      <div class="audio-row-top">
-        <span>振動 (Haptics)</span>
-        <button type="button" class="toggle-pill on" id="vibeToggle" aria-pressed="true">ON</button>
-      </div>
+    <div class="audio-row-inline">
+      <span class="audio-row-top">振動フィードバック</span>
+      <button type="button" class="toggle-pill on" id="vibeToggle" aria-pressed="true">ON</button>
     </div>
   </div>
 
@@ -2533,16 +2818,21 @@
             this.ctx.resume().catch(() => { });
           }
         },
-        syncGains() {
+        syncGains(immediate = false) {
           if (!this.ctx) return;
           const now = this.ctx.currentTime;
           const sfxLevel = this.muted ? 0 : this.volume;
           const bgmLevel = (this.muted || document.hidden) ? 0 : BGM.volume * 0.24;
-          if (this.sfxBus) this.sfxBus.gain.setTargetAtTime(sfxLevel, now, 0.02);
-          if (this.bgmBus) this.bgmBus.gain.setTargetAtTime(bgmLevel, now, 0.05);
+          if (immediate) {
+            if (this.sfxBus) this.sfxBus.gain.setValueAtTime(sfxLevel, now);
+            if (this.bgmBus) this.bgmBus.gain.setValueAtTime(bgmLevel, now);
+          } else {
+            if (this.sfxBus) this.sfxBus.gain.setTargetAtTime(sfxLevel, now, 0.02);
+            if (this.bgmBus) this.bgmBus.gain.setTargetAtTime(bgmLevel, now, 0.05);
+          }
         },
         play(freq, type, dur, vol = 0.1, endFreq = null, delay = 0) {
-          if (this.muted || this.volume <= 0 || !this.ctx || !this.sfxBus) return;
+          if (this.muted || this.volume <= 0 || !this.ctx || this.ctx.state !== 'running' || !this.sfxBus) return;
           const t = this.ctx.currentTime + delay;
           const osc = this.ctx.createOscillator();
           const filter = this.ctx.createBiquadFilter();
@@ -2659,7 +2949,7 @@
           this.timer = setTimeout(() => this._scheduleNext(), stepMs);
         },
         _playStep() {
-          if (SFX.muted || document.hidden || this.volume <= 0 || !SFX.ctx || !SFX.bgmBus) {
+          if (SFX.muted || document.hidden || this.volume <= 0 || !SFX.ctx || SFX.ctx.state !== 'running' || !SFX.bgmBus) {
             this.stepIdx = (this.stepIdx + 1) % 32;
             return;
           }
@@ -2726,6 +3016,7 @@
         timerVal: document.getElementById('timerVal'),
         audioBtn: document.getElementById('audioBtn'),
         audioPanel: document.getElementById('audioPanel'),
+        audioMuteState: document.getElementById('audioMuteState'),
         bgmVolRange: document.getElementById('bgmVolRange'),
         bgmVolVal: document.getElementById('bgmVolVal'),
         sfxVolRange: document.getElementById('sfxVolRange'),
@@ -3051,6 +3342,7 @@
         const stats = loadStats();
         const rec = stats.dailyBest[today];
         el.dailyBtn.disabled = false;
+        el.dailyBtn.classList.toggle('has-sub', !!rec);
         if (rec) {
           el.dailySub.textContent = `BEST ${fmtYen(rec.score)}`;
           el.dailySub.classList.remove('hidden');
@@ -3921,7 +4213,7 @@
         ctx.stroke();
 
         if (isActiveScene) {
-          ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+          ctx.font = '500 11px "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, monospace';
           ctx.textAlign = 'right';
           ctx.textBaseline = 'middle';
           ctx.fillStyle = 'rgba(148, 163, 184, 0.34)';
@@ -4028,7 +4320,7 @@
             ctx.restore();
 
             ctx.fillStyle = 'rgba(244, 63, 94, 0.9)';
-            ctx.font = 'bold 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+            ctx.font = '700 10px "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, monospace';
             ctx.textAlign = 'left';
             ctx.textBaseline = 'bottom';
             ctx.fillText(`LC ${p.liqPrice.toFixed(2)}`, 14, rawLiqY - 4);
@@ -4036,7 +4328,7 @@
             const isAbove = rawLiqY < topY;
             const badgeY = isAbove ? topY + 6 : botY - 6;
             ctx.fillStyle = 'rgba(244, 63, 94, 0.72)';
-            ctx.font = 'bold 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+            ctx.font = '700 10px "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, monospace';
             ctx.textAlign = 'left';
             ctx.textBaseline = isAbove ? 'top' : 'bottom';
             ctx.fillText(`${isAbove ? '▲' : '▼'} LC ${p.liqPrice.toFixed(2)}`, 14, badgeY);
@@ -4150,7 +4442,7 @@
         ctx.fill();
 
         ctx.fillStyle = '#06080d';
-        ctx.font = 'bold 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.font = '700 11px "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(state.price.toFixed(2), tagX + tagW / 2, headY + 0.5);
@@ -4702,7 +4994,7 @@
           const p = this.players.get(playerId);
           if (!p || !p.connected) return;
           const now = performance.now();
-          if (now - p.lastReactionAt < REACTION_COOLDOWN_MS) return;
+          if (now - p.lastReactionAt < REACTION_COOLDOWN_MS - 150) return;
           p.lastReactionAt = now;
           this.broadcast({
             type: 'reaction',
@@ -5564,6 +5856,9 @@
 
       function exitMultiUiToLobby(errorText = null) {
         BGM.stop();
+        blurActiveElement();
+        closeAudioPanel();
+        clearShareCopyTimer();
         state.gameType = 'multi';
         state.mode = 'lobby';
         state.position = null;
@@ -5574,11 +5869,14 @@
         clearFeed();
         clearReactions();
         closeRoomQr();
+        clearShake();
         setMpHudVisibility(el.countdownOverlay, false);
         setMpHudVisibility(el.liveBoard, false);
         setMpHudVisibility(el.spectatorBar, false);
         hideNews();
         setDangerOpacity('0');
+        el.timerVal.classList.remove('urgent');
+        hudCache.timerUrgent = false;
         setControlsActive(false);
         setOverlayVisible(el.titleOverlay, false);
         setOverlayVisible(el.statsOverlay, false);
@@ -6619,15 +6917,22 @@
       function syncAudioUi() {
         el.iconSoundOn.style.display = SFX.muted ? 'none' : 'block';
         el.iconSoundOff.style.display = SFX.muted ? 'block' : 'none';
+        el.muteBtn.classList.toggle('muted', SFX.muted);
         el.muteBtn.setAttribute('aria-pressed', String(SFX.muted));
         el.muteBtn.setAttribute('aria-label', SFX.muted ? 'ミュート解除' : 'ミュート');
+        el.audioPanel.classList.toggle('is-muted', SFX.muted);
+        el.audioMuteState.classList.toggle('muted', SFX.muted);
+        el.audioMuteState.textContent = SFX.muted ? 'MUTED' : 'ON';
+        el.audioMuteState.setAttribute('aria-pressed', String(SFX.muted));
 
         const bgmPct = Math.round(BGM.volume * 100);
         el.bgmVolRange.value = String(bgmPct);
+        el.bgmVolRange.style.setProperty('--pct', `${bgmPct}%`);
         el.bgmVolVal.textContent = bgmPct === 0 ? 'OFF' : `${bgmPct}%`;
 
         const sfxPct = Math.round(SFX.volume * 100);
         el.sfxVolRange.value = String(sfxPct);
+        el.sfxVolRange.style.setProperty('--pct', `${sfxPct}%`);
         el.sfxVolVal.textContent = sfxPct === 0 ? 'OFF' : `${sfxPct}%`;
 
         el.vibeToggle.classList.toggle('on', Haptics.enabled);
@@ -6637,7 +6942,22 @@
 
       function setAudioPanelOpen(open) {
         setOverlayVisible(el.audioPanel, open);
+        el.audioBtn.classList.toggle('active', open);
         el.audioBtn.setAttribute('aria-expanded', String(open));
+      }
+
+      function toggleMute(blurBtn = null) {
+        SFX.muted = !SFX.muted;
+        if (!SFX.muted) {
+          SFX.init();
+          SFX.syncGains(true);
+        } else {
+          SFX.syncGains();
+        }
+        saveAudioPrefs();
+        syncAudioUi();
+        if (blurBtn) blurBtn.blur();
+        if (!SFX.muted) SFX.entry();
       }
 
       function closeAudioPanel() {
@@ -6733,6 +7053,7 @@
 
       function closeStatsModal() {
         blurActiveElement();
+        closeAudioPanel();
         setOverlayVisible(el.statsOverlay, false);
         setOverlayVisible(el.titleOverlay, true);
       }
@@ -7038,29 +7359,43 @@
         const isHidden = el.audioPanel.classList.contains('hidden');
         setAudioPanelOpen(isHidden);
       });
+      el.audioMuteState.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleMute(e.detail > 0 ? el.audioMuteState : null);
+      });
       document.addEventListener('click', (e) => {
         if (!el.audioPanel.classList.contains('hidden') &&
           e.target &&
           !el.audioPanel.contains(e.target) &&
-          !el.audioBtn.contains(e.target)) {
+          !el.audioBtn.contains(e.target) &&
+          !el.muteBtn.contains(e.target)) {
           closeAudioPanel();
         }
       });
       el.bgmVolRange.addEventListener('input', () => {
         SFX.init();
         BGM.volume = Math.max(0, Math.min(1, Number(el.bgmVolRange.value) / 100));
-        SFX.syncGains();
+        if (SFX.muted && BGM.volume > 0) SFX.muted = false;
+        SFX.syncGains(true);
         saveAudioPrefs();
         syncAudioUi();
       });
       el.sfxVolRange.addEventListener('input', () => {
         SFX.init();
         SFX.volume = Math.max(0, Math.min(1, Number(el.sfxVolRange.value) / 100));
-        SFX.syncGains();
+        if (SFX.muted && SFX.volume > 0) SFX.muted = false;
+        SFX.syncGains(true);
         saveAudioPrefs();
         syncAudioUi();
       });
-      el.vibeToggle.addEventListener('click', () => {
+      el.sfxVolRange.addEventListener('change', () => {
+        if (!SFX.muted && SFX.volume > 0) {
+          SFX.init();
+          SFX.entry();
+        }
+      });
+      el.vibeToggle.addEventListener('click', (e) => {
+        if (e.detail > 0) el.vibeToggle.blur();
         Haptics.enabled = !Haptics.enabled;
         if (Haptics.enabled) Haptics.entry();
         saveAudioPrefs();
@@ -7146,10 +7481,12 @@
         copyText(text).then(done).catch(() => showMpError(`共有テキスト: ${text}`));
       });
 
-      window.addEventListener('beforeunload', () => {
+      const cleanupOnUnload = () => {
         BGM.stop();
         if (mp.peer || mp.hostRoom) disconnectMulti(true, true);
-      });
+      };
+      window.addEventListener('beforeunload', cleanupOnUnload);
+      window.addEventListener('pagehide', cleanupOnUnload);
 
       document.addEventListener('visibilitychange', () => {
         SFX.syncGains();
@@ -7206,12 +7543,8 @@
       });
 
       el.muteBtn.addEventListener('click', (e) => {
-        SFX.muted = !SFX.muted;
-        SFX.syncGains();
-        saveAudioPrefs();
-        syncAudioUi();
-        if (e.detail > 0) el.muteBtn.blur();
-        if (!SFX.muted) { SFX.init(); SFX.entry(); }
+        e.stopPropagation();
+        toggleMute(e.detail > 0 ? el.muteBtn : null);
       });
 
       const LEV_CODES = {
@@ -7239,9 +7572,11 @@
         const isConfirmKey = e.code === 'Space' || (e.code === 'Enter' && !e.isComposing);
         const activeTag = document.activeElement && document.activeElement.tagName;
 
+        // オーディオ設定パネル表示中は裏の操作（売買・開始・リトライ）を誤爆させない
+        if (!el.audioPanel.classList.contains('hidden')) return;
+
         if (state.mode === 'title') {
           if (!el.statsOverlay.classList.contains('hidden')) return;
-          if (!el.audioPanel.classList.contains('hidden')) return;
           if (activeTag === 'BUTTON' && isConfirmKey) return;
           if (isConfirmKey) {
             e.preventDefault();
@@ -7251,7 +7586,6 @@
         }
 
         if (state.mode === 'result') {
-          if (!el.audioPanel.classList.contains('hidden')) return;
           if (activeTag === 'BUTTON' && isConfirmKey) {
             if (performance.now() < state.resultReadyAt) e.preventDefault();
             return;
