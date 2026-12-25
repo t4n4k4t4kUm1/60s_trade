@@ -1317,27 +1317,27 @@
     /* ===== インタラクティブ・チュートリアル（統一漆黒ミニマルデザイン） ===== */
     .tut-panel {
       position: fixed;
-      top: max(88px, calc(env(safe-area-inset-top) + 70px));
+      top: max(80px, calc(env(safe-area-inset-top) + 64px));
       left: 50%;
       transform: translateX(-50%);
       z-index: 22;
-      width: min(440px, calc(100% - 24px));
+      width: min(560px, calc(100% - 36px));
       max-height: calc(100dvh - 260px);
       overflow-y: auto;
-      padding: 18px 20px 16px;
+      padding: 15px 18px 14px;
       border-radius: 18px;
       background: rgba(6, 8, 13, 0.95);
       border: 1px solid rgba(255, 255, 255, 0.13);
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.82);
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      transition: top 0.22s ease, opacity 0.2s ease, visibility 0.2s ease;
+      gap: 9px;
+      transition: opacity 0.2s ease, visibility 0.2s ease;
     }
 
     .tut-panel.with-news {
       top: max(134px, calc(env(safe-area-inset-top) + 116px));
-      max-height: calc(100dvh - 310px);
+      max-height: calc(100dvh - 300px);
     }
 
     .tut-panel.hidden {
@@ -1364,6 +1364,8 @@
       font-weight: 700;
       letter-spacing: 0.1em;
       color: var(--muted);
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .tut-pause-tag {
@@ -1375,6 +1377,8 @@
       border: 1px solid rgba(255, 255, 255, 0.2);
       background: rgba(255, 255, 255, 0.08);
       color: #f8fafc;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .tut-pause-tag.hidden {
@@ -1419,6 +1423,8 @@
       padding: 4px 11px;
       border-radius: 999px;
       cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
       transition: background 0.14s, border-color 0.14s, color 0.14s;
     }
 
@@ -1580,20 +1586,20 @@
 
     /* チュートリアル中の操作対象ハイライト（純白リング） */
     .tut-highlight {
-      outline: 2px solid rgba(248, 250, 252, 0.92);
+      outline: 2.5px solid #ffffff;
       outline-offset: 3px;
-      animation: tut-pulse 1.2s infinite ease-in-out;
+      animation: tut-pulse 1.15s infinite ease-in-out;
     }
 
     @keyframes tut-pulse {
 
       0%,
       100% {
-        box-shadow: 0 0 0 0 rgba(248, 250, 252, 0.45);
+        box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.55);
       }
 
       50% {
-        box-shadow: 0 0 0 8px rgba(248, 250, 252, 0);
+        box-shadow: 0 0 0 9px rgba(255, 255, 255, 0);
       }
     }
 
@@ -2414,9 +2420,50 @@
         padding: 8px 14px;
       }
 
+      .news-wrap {
+        top: max(68px, calc(env(safe-area-inset-top) + 54px));
+      }
+
+      .news-pill {
+        padding: 6px 14px;
+        font-size: 13px;
+      }
+
       .tut-panel {
-        padding: 14px 15px 13px;
-        gap: 9px;
+        top: max(68px, calc(env(safe-area-inset-top) + 54px));
+        width: calc(100% - 20px);
+        max-height: calc(100dvh - 280px);
+        padding: 11px 13px 10px;
+        gap: 7px;
+      }
+
+      .tut-panel.with-news {
+        top: max(108px, calc(env(safe-area-inset-top) + 94px));
+        max-height: calc(100dvh - 310px);
+      }
+
+      .tut-head {
+        padding-bottom: 7px;
+      }
+
+      .tut-title {
+        font-size: 14.5px;
+      }
+
+      .tut-body {
+        font-size: 12px;
+        line-height: 1.48;
+      }
+
+      .tut-mission {
+        padding: 7px 10px;
+        font-size: 11.5px;
+        line-height: 1.4;
+      }
+
+      .tut-btn {
+        padding: 6px 13px;
+        font-size: 11.5px;
       }
 
       .mp-card,
@@ -2553,20 +2600,102 @@
       }
 
       .tut-panel {
-        top: 52px;
+        top: max(54px, calc(env(safe-area-inset-top) + 46px));
         padding: 10px 12px;
         gap: 6px;
-        max-height: calc(100dvh - 180px);
+        max-height: calc(100dvh - 170px);
       }
 
       .tut-panel.with-news {
-        top: 96px;
-        max-height: calc(100dvh - 220px);
+        top: max(92px, calc(env(safe-area-inset-top) + 84px));
+        max-height: calc(100dvh - 205px);
       }
 
       .tut-body {
         font-size: 12px;
         line-height: 1.45;
+      }
+    }
+
+    @media (max-height: 700px) and (min-width: 768px) {
+      .news-wrap {
+        top: max(68px, calc(env(safe-area-inset-top) + 54px));
+      }
+
+      .tut-panel {
+        top: max(68px, calc(env(safe-area-inset-top) + 54px));
+        padding: 12px 16px 11px;
+        gap: 7px;
+      }
+
+      .tut-panel.with-news {
+        top: max(118px, calc(env(safe-area-inset-top) + 102px));
+      }
+    }
+
+    @media (max-height: 520px) and (min-width: 540px) {
+      .news-wrap {
+        top: max(12px, env(safe-area-inset-top));
+      }
+
+      .news-pill {
+        padding: 5px 13px;
+        font-size: 12px;
+      }
+
+      .bottom-controls {
+        gap: 4px;
+      }
+
+      .lev-btn {
+        height: 28px;
+        font-size: 11.5px;
+      }
+
+      .trade-btn {
+        padding: 8px 14px;
+      }
+
+      .btn-close {
+        padding: 10px 16px;
+      }
+
+      .tut-panel {
+        left: max(14px, env(safe-area-inset-left));
+        transform: none;
+        top: max(62px, calc(env(safe-area-inset-top) + 54px));
+        width: min(312px, 46vw);
+        max-height: calc(100dvh - 158px);
+        padding: 9px 11px;
+        gap: 5px;
+      }
+
+      .tut-panel.with-news {
+        top: max(62px, calc(env(safe-area-inset-top) + 54px));
+        max-height: calc(100dvh - 158px);
+      }
+
+      .tut-head {
+        padding-bottom: 5px;
+      }
+
+      .tut-title {
+        font-size: 13.5px;
+      }
+
+      .tut-body {
+        font-size: 11.5px;
+        line-height: 1.4;
+      }
+
+      .tut-mission {
+        padding: 6px 9px;
+        font-size: 11px;
+      }
+
+      .tut-btn {
+        padding: 5px 11px;
+        font-size: 11px;
       }
     }
   </style>
@@ -3376,7 +3505,7 @@
         pnlText: '',
         pnlClass: '',
         closePnlText: '',
-        closeBtnClass: '',
+        closeBtnTone: '',
         dangerOpacity: '',
       };
 
@@ -3388,7 +3517,7 @@
         hudCache.pnlText = '';
         hudCache.pnlClass = '';
         hudCache.closePnlText = '';
-        hudCache.closeBtnClass = '';
+        hudCache.closeBtnTone = '';
         hudCache.dangerOpacity = '';
       }
 
@@ -3927,7 +4056,8 @@
       // =========================================================
       let viewW = 1, viewH = 1, dpr = 1;
       let canvasDirty = true;
-      let cachedIdleGrad = null, cachedGradH = 0;
+      let cachedIdleGrad = null, cachedGradKey = '';
+      let tutChartBounds = null, tutBoundsDirty = false;
       const ptXBuf = new Float32Array(MAX_POINTS);
       const ptYBuf = new Float32Array(MAX_POINTS);
 
@@ -3944,8 +4074,68 @@
         el.dangerVignette.classList.toggle('active', valStr !== '0');
       }
 
+      function getDefaultChartBounds() {
+        const headX = Math.max(40, Math.min(viewW * 0.72, viewW - PRICE_TAG_W - 26));
+        return { left: 0, top: viewH * 0.18, bottom: viewH * 0.74, headX };
+      }
+
+      function markTutorialBoundsDirty() {
+        tutBoundsDirty = true;
+      }
+
+      function measureTutorialChartBounds() {
+        const def = getDefaultChartBounds();
+        if (state.mode !== 'tutorial' || el.tutPanel.classList.contains('hidden')) {
+          return def;
+        }
+        const pRect = el.tutPanel.getBoundingClientRect();
+        if (!pRect || pRect.width <= 0 || pRect.height <= 0 || !Number.isFinite(pRect.bottom)) {
+          return def;
+        }
+
+        let ctrlTop = viewH - 120;
+        let foundTop = Infinity;
+        for (const node of [el.levPills, el.entryRow, el.closeRow]) {
+          if (!node || node.classList.contains('hidden')) continue;
+          const r = node.getBoundingClientRect();
+          if (r && r.height > 0 && r.top > 0) foundTop = Math.min(foundTop, r.top);
+        }
+        if (Number.isFinite(foundTop)) ctrlTop = foundTop;
+
+        const isSidePanel = pRect.left < viewW * 0.15 && pRect.right < viewW * 0.56 && viewW >= 540 && viewH <= 540;
+        if (isSidePanel) {
+          const left = Math.round(Math.min(viewW * 0.52, pRect.right + 14));
+          const hasNews = el.newsWrap.classList.contains('show');
+          const top = Math.max(viewH * 0.16, hasNews ? 62 : 56);
+          const bottom = Math.max(top + 90, Math.min(viewH * 0.78, ctrlTop - 16));
+          const availW = Math.max(120, viewW - left);
+          const headX = Math.max(left + 64, Math.min(left + availW * 0.74, viewW - PRICE_TAG_W - 24));
+          return { left, top, bottom, headX };
+        }
+
+        const topPad = 24;
+        const botPad = 20;
+        const rawTop = Math.max(viewH * 0.18, pRect.bottom + topPad);
+        const rawBot = Math.min(viewH * 0.82, ctrlTop - botPad);
+
+        if (rawBot - rawTop >= 95) {
+          return { left: 0, top: rawTop, bottom: rawBot, headX: def.headX };
+        }
+        const safeTop = Math.min(rawTop, Math.max(viewH * 0.2, rawBot - 95));
+        return { left: 0, top: safeTop, bottom: Math.max(safeTop + 80, rawBot), headX: def.headX };
+      }
+
+      function getChartBounds() {
+        if (state.mode !== 'tutorial') return getDefaultChartBounds();
+        if (!tutChartBounds || tutBoundsDirty) {
+          tutBoundsDirty = false;
+          tutChartBounds = measureTutorialChartBounds();
+        }
+        return tutChartBounds;
+      }
+
       function getHeadX() {
-        return Math.max(40, Math.min(viewW * 0.72, viewW - PRICE_TAG_W - 26));
+        return getChartBounds().headX;
       }
 
       function ensureCanvasSize() {
@@ -3964,12 +4154,14 @@
           el.canvas.height = targetH;
           ctx.setTransform(r, 0, 0, r, 0, 0);
           cachedIdleGrad = null;
-          cachedGradH = 0;
+          cachedGradKey = '';
+          if (state.mode === 'tutorial') markTutorialBoundsDirty();
         }
       }
       const handleViewportResize = () => {
         canvasDirty = true;
         ensureCanvasSize();
+        if (state.mode === 'tutorial') markTutorialBoundsDirty();
         if (state.mode === 'result') {
           drawSparkline(state.equityHistory);
         }
@@ -4320,6 +4512,7 @@
         el.levPills.classList.toggle('hidden', hasPos);
         el.entryRow.classList.toggle('hidden', hasPos);
         el.closeRow.classList.toggle('hidden', !hasPos);
+        if (state.mode === 'tutorial') markTutorialBoundsDirty();
       }
 
       function triggerShake() {
@@ -4358,10 +4551,9 @@
       // 座標変換 & チャート描画
       // =========================================================
       function priceToY(p) {
-        const top = viewH * 0.18;
-        const bottom = viewH * 0.74; // 下部26%をセーフエリアとして確保
+        const b = getChartBounds();
         const span = Math.max(0.001, state.viewMax - state.viewMin);
-        return bottom - ((p - state.viewMin) / span) * (bottom - top);
+        return b.bottom - ((p - state.viewMin) / span) * (b.bottom - b.top);
       }
 
       function updateAutoScale(dt) {
@@ -4411,10 +4603,12 @@
         ctx.save();
         if (shakeX !== 0) ctx.translate(shakeX, 0);
 
-        const headX = getHeadX();
-        const stepX = headX / (MAX_POINTS - 1);
-        const topY = H * 0.18;
-        const botY = H * 0.74;
+        const bounds = getChartBounds();
+        const leftX = bounds.left;
+        const headX = bounds.headX;
+        const stepX = (headX - leftX) / (MAX_POINTS - 1);
+        const topY = bounds.top;
+        const botY = bounds.bottom;
         const span = Math.max(0.001, state.viewMax - state.viewMin);
         const invSpan = (botY - topY) / span;
         const vMin = state.viewMin;
@@ -4431,7 +4625,7 @@
         ctx.beginPath();
         for (let i = 0; i <= 3; i++) {
           const y = botY - (i / 3) * (botY - topY);
-          ctx.moveTo(0, y);
+          ctx.moveTo(leftX, y);
           ctx.lineTo(W, y);
         }
         ctx.stroke();
@@ -4495,13 +4689,14 @@
           ctx.fill();
         } else {
           // 通常時：キャッシュ済みグラデーションで曲線下をソフト塗りつぶし
-          if (!cachedIdleGrad || cachedGradH !== H) {
-            cachedGradH = H;
-            cachedIdleGrad = ctx.createLinearGradient(0, topY, 0, H * 0.88);
+          const fillBottom = state.mode === 'tutorial' ? Math.min(H, botY + 14) : Math.min(H, H * 0.88);
+          const gradKey = `${Math.round(topY)}:${Math.round(fillBottom)}`;
+          if (!cachedIdleGrad || cachedGradKey !== gradKey) {
+            cachedGradKey = gradKey;
+            cachedIdleGrad = ctx.createLinearGradient(0, topY, 0, fillBottom);
             cachedIdleGrad.addColorStop(0, 'rgba(56, 189, 248, 0.16)');
             cachedIdleGrad.addColorStop(1, 'rgba(6, 8, 13, 0)');
           }
-          const fillBottom = Math.min(H, H * 0.88);
           ctx.beginPath();
           ctx.moveTo(ptXBuf[0], ptYBuf[0]);
           for (let i = 1; i < ptLen; i++) {
@@ -4526,7 +4721,7 @@
           ctx.strokeStyle = 'rgba(241, 245, 249, 0.55)';
           ctx.lineWidth = 1.25;
           ctx.beginPath();
-          ctx.moveTo(0, entryY);
+          ctx.moveTo(leftX, entryY);
           ctx.lineTo(W, entryY);
           ctx.stroke();
           ctx.restore();
@@ -4538,7 +4733,7 @@
             ctx.strokeStyle = 'rgba(244, 63, 94, 0.72)';
             ctx.lineWidth = 1.25;
             ctx.beginPath();
-            ctx.moveTo(0, rawLiqY);
+            ctx.moveTo(leftX, rawLiqY);
             ctx.lineTo(W, rawLiqY);
             ctx.stroke();
             ctx.restore();
@@ -4547,7 +4742,7 @@
             ctx.font = '700 10px "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, monospace';
             ctx.textAlign = 'left';
             ctx.textBaseline = 'bottom';
-            ctx.fillText(`LC ${p.liqPrice.toFixed(2)}`, 14, rawLiqY - 4);
+            ctx.fillText(`LC ${p.liqPrice.toFixed(2)}`, leftX + 14, rawLiqY - 4);
           } else {
             const isAbove = rawLiqY < topY;
             const badgeY = isAbove ? topY + 6 : botY - 6;
@@ -4555,7 +4750,7 @@
             ctx.font = '700 10px "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, monospace';
             ctx.textAlign = 'left';
             ctx.textBaseline = isAbove ? 'top' : 'bottom';
-            ctx.fillText(`${isAbove ? '▲' : '▼'} LC ${p.liqPrice.toFixed(2)}`, 14, badgeY);
+            ctx.fillText(`${isAbove ? '▲' : '▼'} LC ${p.liqPrice.toFixed(2)}`, leftX + 14, badgeY);
           }
         }
 
@@ -4591,7 +4786,7 @@
             if (mk.tick > latestTick) continue;
             const x = headX - (latestTick - mk.tick) * stepX;
             const y = priceToY(mk.price);
-            if (x < -8 || x > headX + 4) continue;
+            if (x < leftX - 8 || x > headX + 4) continue;
 
             ctx.save();
             if (mk.kind === 'buy' || mk.kind === 'sell') {
@@ -4717,7 +4912,7 @@
           const clampedX = textW >= maxTextW
             ? W / 2
             : Math.max(textW / 2 + marginX, Math.min(W - textW / 2 - marginX, pop.x));
-          const clampedY = Math.max(36, pop.y - 22 - yOff);
+          const clampedY = Math.max(state.mode === 'tutorial' ? topY + 14 : 36, pop.y - 22 - yOff);
 
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -4786,10 +4981,10 @@
           }
 
           const closeTone = roundedPnl > 0 ? 'profit' : roundedPnl < 0 ? 'loss' : '';
-          const closeBtnClass = `trade-btn btn-close ${closeTone}`.trim();
-          if (hudCache.closeBtnClass !== closeBtnClass) {
-            hudCache.closeBtnClass = closeBtnClass;
-            el.closeBtn.className = closeBtnClass;
+          if (hudCache.closeBtnTone !== closeTone) {
+            hudCache.closeBtnTone = closeTone;
+            el.closeBtn.classList.toggle('profit', closeTone === 'profit');
+            el.closeBtn.classList.toggle('loss', closeTone === 'loss');
           }
 
           const lossRatio = getLossRatio();
@@ -7062,6 +7257,16 @@
           entryTick: Math.max(0, state.tickCounter - entryOffset),
         };
         addTradeMarker(state.position.entryTick, entryPrice, side > 0 ? 'buy' : 'sell');
+        let mn = state.viewMin, mx = state.viewMax;
+        mn = Math.min(mn, entryPrice);
+        mx = Math.max(mx, entryPrice);
+        if (Math.abs(liqPrice - state.price) / state.price < 0.08) {
+          mn = Math.min(mn, liqPrice);
+          mx = Math.max(mx, liqPrice);
+        }
+        const pad = Math.max(0.35, (mx - mn) * 0.14);
+        state.viewMin = Math.min(state.viewMin, mn - pad);
+        state.viewMax = Math.max(state.viewMax, mx + pad);
         syncControls();
       }
 
@@ -7399,6 +7604,7 @@
           }
         }
 
+        markTutorialBoundsDirty();
         updateHUD();
       }
 
@@ -7477,6 +7683,8 @@
 
       function stopTutorial() {
         clearTutHighlights();
+        tutChartBounds = null;
+        tutBoundsDirty = false;
         tut.segment = null;
         tut.paused = false;
         tut.freeMarket = false;
