@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://60strade.vercel.app/sitemap.xml
